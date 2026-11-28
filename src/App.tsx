@@ -5,7 +5,6 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { PotatoGarden } from "./PotatoGarden";
 import { HarvestPotato } from "./HarvestPotato";
 import { GameAdvice } from "./GameAdvice";
 import { drawRock } from "./drawRock";
@@ -20,16 +19,12 @@ import {
   Shovel,
   Hand,
   BicepsFlexed,
-  Trophy,
   AlertTriangle,
   Timer,
   Clock,
   Star,
   Volume2,
   VolumeX,
-  Sprout,
-  ArrowRight,
-  Leaf,
 } from "lucide-react";
 
 // --- Sound Manager ---
@@ -351,16 +346,16 @@ export default function App() {
 
     let w = 60,
       h = 120,
-      color = "#ad6b85"; // Normal: Pinkish-purple
+      color = "#E91E63"; // Normal: Pinkish-purple
     if (type === "LARGE") {
       w = 80;
       h = 150;
-      color = "#a65c7a"; // Large: Deep purple
+      color = "#9C27B0"; // Large: Deep purple
     }
     if (type === "KING") {
       w = 100;
       h = 180;
-      color = "#d5ae57"; // King: Golden!
+      color = "#FFD700"; // King: Golden!
     }
 
     const padding = 40;
@@ -532,37 +527,17 @@ export default function App() {
       const tension = tensionRef.current;
       const isPulling = pullingRef.current;
 
-      // Soft sky and a warm soil bed stay legible throughout the countdown.
-      const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-      sky.addColorStop(0, timeFactor > 0.3 ? "#d9e8cb" : "#edcfaa");
-      sky.addColorStop(0.26, "#edf0d8");
-      sky.addColorStop(0.27, "#dfc49d");
-      sky.addColorStop(1, "#c4a27e");
-      ctx.fillStyle = sky;
+      // Sky
+      const skyR = Math.floor(lerp(255, 33, timeFactor));
+      const skyG = Math.floor(lerp(215, 150, timeFactor));
+      const skyB = Math.floor(lerp(0, 243, timeFactor));
+      ctx.fillStyle = `rgb(${skyR}, ${skyG}, ${skyB})`;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      ctx.fillStyle = "#f3d58b";
+
+      // Sun/Moon
+      ctx.fillStyle = timeFactor > 0.3 ? "#FFEB3B" : "#FFF9C4";
       ctx.beginPath();
-      ctx.arc(270, 45, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fffbeb";
-      for (const [x, y] of [
-        [44, 44],
-        [194, 75],
-      ]) {
-        ctx.beginPath();
-        ctx.ellipse(x, y, 28, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(x - 5, y - 5, 14, 9, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = "#a4b885";
-      ctx.beginPath();
-      ctx.moveTo(0, 124);
-      ctx.quadraticCurveTo(85, 88, 170, 124);
-      ctx.quadraticCurveTo(250, 99, 320, 124);
-      ctx.lineTo(320, 140);
-      ctx.lineTo(0, 140);
+      ctx.arc(CANVAS_WIDTH - 50, 50, 20, 0, Math.PI * 2);
       ctx.fill();
 
       // Potato
@@ -580,23 +555,7 @@ export default function App() {
       ctx.beginPath();
       ctx.ellipse(0, 0, potato.width / 2, potato.height / 2, 0, 0, Math.PI * 2);
       ctx.fill();
-      const skin = ctx.createLinearGradient(
-        -potato.width / 2,
-        0,
-        potato.width / 2,
-        0,
-      );
-      skin.addColorStop(0, "#c47f92");
-      skin.addColorStop(
-        0.45,
-        potato.type === "KING"
-          ? "#dfb65b"
-          : potato.type === "LARGE"
-            ? "#966080"
-            : "#b46a86",
-      );
-      skin.addColorStop(1, potato.type === "KING" ? "#b9873e" : "#77455f");
-      ctx.fillStyle = skin;
+      ctx.fillStyle = potato.color;
       ctx.beginPath();
       ctx.ellipse(
         0,
@@ -607,42 +566,6 @@ export default function App() {
         0,
         Math.PI * 2,
       );
-      ctx.fill();
-
-      // A little sprout and soft highlights give each potato a storybook character.
-      ctx.strokeStyle = "#60824d";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, -potato.height / 2 + 2);
-      ctx.lineTo(2, -potato.height / 2 - 14);
-      ctx.stroke();
-      ctx.fillStyle = "#82a063";
-      ctx.beginPath();
-      ctx.ellipse(-6, -potato.height / 2 - 12, 10, 5, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(10, -potato.height / 2 - 18, 11, 5, -0.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#f1b7be77";
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.ellipse(
-        -potato.width / 5,
-        -10,
-        potato.width / 8,
-        potato.height / 3,
-        0,
-        Math.PI,
-        Math.PI * 1.4,
-      );
-      ctx.stroke();
-      ctx.fillStyle = "#e6a1a1";
-      ctx.beginPath();
-      ctx.ellipse(-18, 1, 6, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(18, 1, 6, 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Cute Face
@@ -690,30 +613,13 @@ export default function App() {
             );
           } else if (val > 0) {
             const depthFactor = r / grid.length;
-            ctx.fillStyle = `rgba(${Math.floor(lerp(165, 110, depthFactor))}, ${Math.floor(lerp(116, 73, depthFactor))}, ${Math.floor(lerp(77, 55, depthFactor))}, ${val})`;
+            ctx.fillStyle = `rgba(${Math.floor(lerp(121, 78, depthFactor))}, ${Math.floor(lerp(85, 52, depthFactor))}, ${Math.floor(lerp(72, 46, depthFactor))}, ${val})`;
             ctx.fillRect(
               c * DIRT_GRID_SIZE,
               r * DIRT_GRID_SIZE,
               DIRT_GRID_SIZE,
               DIRT_GRID_SIZE,
             );
-            // Stable grain, without adding randomness to gameplay or flickering each frame.
-            ctx.fillStyle = `rgba(237, 195, 137, ${val * 0.28})`;
-            ctx.fillRect(
-              c * DIRT_GRID_SIZE + ((r * 7 + c * 3) % 12),
-              r * DIRT_GRID_SIZE + ((r * 3 + c * 7) % 12),
-              2,
-              1,
-            );
-            if (r === 8) {
-              ctx.fillStyle = `rgba(109, 140, 77, ${val})`;
-              ctx.fillRect(
-                c * DIRT_GRID_SIZE,
-                r * DIRT_GRID_SIZE,
-                DIRT_GRID_SIZE,
-                4 + (c % 3),
-              );
-            }
           }
         }
       }
@@ -921,393 +827,339 @@ export default function App() {
   const rank = getRank(score);
 
   return (
-    <main className="farm-app">
-      <div className="farm-layout">
-        <header className="farm-header">
-          <div className="brand-mark">
-            <Sprout size={25} />
-            <span>ちいさな はたけの だいぼうけん</span>
-          </div>
-          <h1>
-            おいもほり<span>！</span>
-          </h1>
-          <p className="brand-description">
-            ほって、ひっぱって、にっこり。
-            <br />
-            土のなかには、たからもの。
-          </p>
-          <div className="field-guide">
-            <span className="eyebrow">あそびかた</span>
-            <div>
-              <span className="guide-number">01</span>
-              <Shovel size={21} />
-              <p>
-                <strong>おいもの まわりを ほろう</strong>
-                <small>ゆびや マウスで 土を なぞってね。</small>
-              </p>
-            </div>
-            <div>
-              <span className="guide-number">02</span>
-              <Hand size={21} />
-              <p>
-                <strong>おいもを ながおし</strong>
-                <small>「ひっぱれるよ！」が あいず。</small>
-              </p>
-            </div>
-            <div>
-              <span className="guide-number">03</span>
-              <Leaf size={21} />
-              <p>
-                <strong>あぶなくなったら はなそう</strong>
-                <small>あせらず、やさしく。ポキッに ちゅうい！</small>
-              </p>
-            </div>
-            <p className="guide-note">
-              <Clock size={15} /> 60びょうで いくつ とれるかな？
-            </p>
-          </div>
-          <span className="side-decoration" aria-hidden="true">
-            <SweetPotatoIcon size={54} color="#a65c7a" /> のんびり、でも
-            いそいで。
+    <div className="pop-game">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="pop-header"
+      >
+        <h1 className="text-3xl font-black mb-1 text-[#FF5722] drop-shadow-sm">
+          おいもほり！
+        </h1>
+        <div className="flex gap-4 justify-center text-sm font-bold text-[#795548]">
+          <span className="flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-full">
+            はたけ {level}
           </span>
-        </header>
+          <span className="flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-full">
+            スコア: {score}
+          </span>
+        </div>
+        <button
+          onClick={() => setIsMuted(!isMuted)}
+          className="pop-sound"
+          aria-pressed={isMuted}
+        >
+          {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          <span className="text-sm font-black whitespace-nowrap">
+            音を{isMuted ? "だす" : "けす"}
+          </span>
+        </button>
+      </motion.div>
 
-        <section className="game-column" aria-label="おいもほりゲーム">
-          <div className="game-toolbar">
-            <div className="field-stats">
-              <div>
-                <span>はたけ</span>
-                <strong aria-label={`はたけ ${level}`}>{level}</strong>
+      <div className={`pop-board state-${gameState.toLowerCase()}`}>
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onTouchStart={handleMouseDown}
+          onTouchMove={handleMouseMove}
+          onTouchEnd={handleMouseUp}
+          onTouchCancel={handleMouseUp}
+          className="pop-canvas"
+          aria-label="ゆびやマウスで土をほる はたけ"
+        />
+
+        {gameState === "PLAYING" && (
+          <div className="pop-hud">
+            <div className="flex justify-between items-center">
+              <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black flex items-center gap-1 text-[#FF9800]">
+                <Timer
+                  size={16}
+                  className={timeLeft < 10 ? "text-red-500 animate-pulse" : ""}
+                />
+                <span className="pop-timer">
+                  あと <b>{timeLeft}</b>びょう
+                </span>
               </div>
-              <div>
-                <span>スコア</span>
-                <strong aria-label={`スコア: ${score}`}>{score}</strong>
-              </div>
-              <div>
-                <span>おいも</span>
-                <strong>
-                  {harvestCount}
-                  <small> こ</small>
-                </strong>
+              <button
+                onClick={() => setShowQuitConfirm(true)}
+                className="pointer-events-auto bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black text-[#F44336] hover:bg-red-50 active:scale-95 transition-all"
+              >
+                やめる
+              </button>
+              <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black text-[#8BC34A]">
+                とった数: {harvestCount}
               </div>
             </div>
-            <button
-              className="sound-button"
-              onClick={() => setIsMuted(!isMuted)}
-              aria-pressed={isMuted}
+            <div
+              role="progressbar"
+              aria-label="おれそうゲージ"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(tension)}
+              className="w-full h-3 bg-black/20 rounded-full overflow-hidden border-2 border-white/50"
             >
-              {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-              <span>音を{isMuted ? "だす" : "けす"}</span>
-            </button>
+              <motion.div
+                className={`h-full ${tension > 70 ? "bg-[#F44336]" : tension > 40 ? "bg-[#FF9800]" : "bg-[#8BC34A]"}`}
+                animate={{ width: `${tension}%` }}
+              />
+            </div>
           </div>
+        )}
 
-          <div className={`game-board state-${gameState.toLowerCase()}`}>
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_WIDTH}
-              height={CANVAS_HEIGHT}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-              onTouchStart={handleMouseDown}
-              onTouchMove={handleMouseMove}
-              onTouchEnd={handleMouseUp}
-              onTouchCancel={handleMouseUp}
-              aria-label="ゆびやマウスで土をほる はたけ"
-            />
-
-            {gameState === "PLAYING" && (
-              <>
-                <div className="play-hud">
-                  <div className="hud-top">
-                    <span
-                      className={`timer-pill ${timeLeft < 10 ? "is-urgent" : ""}`}
-                    >
-                      <Timer size={17} />
-                      <span>
-                        あと <b>{timeLeft}</b>びょう
-                      </span>
-                    </span>
-                    <button
-                      className="pause-button"
-                      onClick={() => setShowQuitConfirm(true)}
-                    >
-                      やめる
-                    </button>
-                  </div>
-                  <div className="tension-label">
-                    <span>
-                      {tension > 70 ? "おれちゃう！" : "おれそうゲージ"}
-                    </span>
-                    <span>{tension > 70 ? "はなしてね" : "やさしくね"}</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label="おれそうゲージ"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(tension)}
-                    className="tension-track"
-                  >
-                    <div
-                      className={
-                        tension > 70 ? "danger" : tension > 40 ? "caution" : ""
-                      }
-                      style={{ width: `${tension}%` }}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <AnimatePresence>
-              {gameState === "START" && (
-                <motion.div
-                  key="start"
-                  className="board-screen welcome-screen"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+        <AnimatePresence>
+          {showQuitConfirm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="quit-title"
+              className="pop-quit absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-50"
+            >
+              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#F44336] max-w-[260px]">
+                <AlertTriangle
+                  size={48}
+                  className="text-[#F44336] mx-auto mb-4"
+                />
+                <h2
+                  id="quit-title"
+                  className="text-xl font-black mb-2 text-[#F44336]"
                 >
-                  <span className="season-tag">
-                    <Leaf size={13} /> ほりたての わくわく、みつけよう。
-                  </span>
-                  <PotatoGarden />
-                  <span className="eyebrow">きょうは、おいもほり日和。</span>
-                  <h2>おいもをほろう！</h2>
-                  <p>
-                    土のなかで まっているのは、
-                    <br />
-                    どんな おいもかな？
-                  </p>
-                  <button className="farm-button primary" onClick={startGame}>
-                    あそぶ！
-                    <ArrowRight size={20} />
-                  </button>
-                  <span className="welcome-caption">
-                    <Clock size={13} /> 60びょうの しゅうかくチャレンジ
-                  </span>
-                  <div className="mini-guide">
-                    <span>
-                      <Shovel size={16} /> ほる
-                    </span>
-                    <i>→</i>
-                    <span>
-                      <Hand size={16} /> ながおし
-                    </span>
-                    <i>→</i>
-                    <span>
-                      <Sprout size={16} /> しゅうかく
-                    </span>
-                  </div>
-                </motion.div>
-              )}
-
-              {gameState === "SUCCESS" && (
-                <motion.div
-                  key="success"
-                  className="board-screen result-screen success-screen"
-                  initial={{ opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                >
-                  <div className="celebration-rays" aria-hidden="true" />
-                  <span className="season-tag">
-                    <Star size={14} /> しゅうかく せいこう！
-                  </span>
-                  <motion.div
-                    className="harvest-potato"
-                    animate={{ rotate: [-7, 7, -7], y: [0, -8, 0] }}
-                    transition={{ repeat: Infinity, duration: 2 }}
-                  >
-                    <HarvestPotato type={potatoRef.current.type} />
-                  </motion.div>
-                  <h2>
-                    {potatoRef.current.type === "KING"
-                      ? "すごすぎる！！"
-                      : "やったー！"}
-                  </h2>
-                  <p>
-                    {potatoRef.current.type === "KING"
-                      ? "おうごんの キングいもを ゲット！"
-                      : potatoRef.current.type === "LARGE"
-                        ? "おおきないもを ゲットしたよ！"
-                        : "おいもを ゲットしたよ！"}
-                  </p>
-                  <div className="harvest-receipt">
-                    <Sprout size={20} />
-                    <span>かごの おいも</span>
-                    <strong>
-                      {harvestCount}
-                      <small> こ</small>
-                    </strong>
-                  </div>
+                  やめる？
+                </h2>
+                <p className="text-sm mb-6 font-bold text-[#795548] leading-relaxed">
+                  いままでのスコアが
+                  <br />
+                  きえちゃうけど いい？
+                </p>
+                <div className="flex flex-col gap-3">
                   <button
-                    className="farm-button primary"
-                    onClick={prepareUpgrades}
-                  >
-                    つぎへ！
-                    <ArrowRight size={19} />
-                  </button>
-                </motion.div>
-              )}
-
-              {gameState === "UPGRADE" && (
-                <motion.div
-                  key="upgrade"
-                  className="board-screen upgrade-screen"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <span className="season-tag">
-                    <Sprout size={14} /> つぎの はたけの じゅんび
-                  </span>
-                  <h2>どれを つよくする？</h2>
-                  <p>ひとつ えらんで、もっと じょうずに。</p>
-                  <div className="upgrade-list">
-                    {availableUpgrades.map((up, i) => (
-                      <motion.button
-                        initial={{ opacity: 0, x: 12 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.08 }}
-                        key={up.id}
-                        className={`upgrade-option upgrade-${up.id}`}
-                        onClick={() => selectUpgrade(up)}
-                      >
-                        <span className="upgrade-icon">{up.icon}</span>
-                        <span>
-                          <strong>{up.name}</strong>
-                          <small>{up.description}</small>
-                        </span>
-                        <ArrowRight size={17} />
-                      </motion.button>
-                    ))}
-                  </div>
-                  <button
-                    className="text-button"
-                    onClick={() => setShowQuitConfirm(true)}
-                  >
-                    タイトルにもどる
-                  </button>
-                </motion.div>
-              )}
-
-              {gameState === "FAILED" && (
-                <motion.div
-                  key="failed"
-                  className="board-screen result-screen failed-screen"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <span className="result-emblem">
-                    <Leaf size={42} />
-                  </span>
-                  <span className="eyebrow">だいじょうぶ、もういちど。</span>
-                  <h2>ざんねん...</h2>
-                  <p>{message}</p>
-                  <p className="failure-tip">
-                    土や石を キレイにほってから、
-                    <br />
-                    やさしく ひっぱってみよう。
-                  </p>
-                  <button
-                    className="farm-button primary"
                     onClick={() => {
-                      initLevel(level);
-                      setGameState("PLAYING");
+                      setShowQuitConfirm(false);
+                      setGameState("START");
                     }}
+                    className="bg-[#F44336] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#D32F2F]"
                   >
-                    おなじ はたけで もういちど！
+                    やめる（さいしょにもどる）
                   </button>
-                </motion.div>
-              )}
-
-              {gameState === "GAMEOVER" && (
-                <motion.div
-                  key="gameover"
-                  className="board-screen result-screen gameover-screen"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <span className="result-emblem">
-                    <Trophy size={42} />
-                  </span>
-                  <span className="eyebrow">きょうの しゅうかく</span>
-                  <h2>おしまい！</h2>
-                  <div className="score-receipt">
-                    <span>あなたの かいきゅう</span>
-                    <strong className="rank-name">{rank.name}</strong>
-                    <p>{rank.desc}</p>
-                    <div className="receipt-divider" />
-                    <span>スコア</span>
-                    <strong className="final-score">
-                      {score}
-                      <small>点</small>
-                    </strong>
-                    <span>おいも: {harvestCount}こ</span>
-                  </div>
-                  <button className="farm-button primary" onClick={startGame}>
-                    もういっかい！
-                    <ArrowRight size={19} />
+                  <button
+                    onClick={() => setShowQuitConfirm(false)}
+                    className="bg-[#8BC34A] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#388E3C]"
+                  >
+                    つづける！
                   </button>
-                </motion.div>
-              )}
-
-              {showQuitConfirm && (
-                <motion.div
-                  key="quit"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="quit-title"
-                  className="quit-overlay"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <div className="quit-card">
-                    <span className="quit-icon">
-                      <AlertTriangle size={28} />
-                    </span>
-                    <h2 id="quit-title">やめる？</h2>
-                    <p>
-                      いままでの スコアが
-                      <br />
-                      きえちゃうけど いい？
-                    </p>
-                    <button
-                      className="farm-button primary"
-                      onClick={() => setShowQuitConfirm(false)}
-                    >
-                      つづける！
-                    </button>
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        setShowQuitConfirm(false);
-                        setGameState("START");
-                      }}
-                    >
-                      やめる（さいしょにもどる）
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          {gameState === "PLAYING" && (
-            <GameAdvice
-              tension={tension}
-              ready={readyToPull}
-              action={activeAction}
-              paused={showQuitConfirm}
-            />
+                </div>
+              </div>
+            </motion.div>
           )}
-          <footer className="game-footer">
-            <Sprout size={14} />
-            <span>ほって、ひっぱって。あぶなくなったら はなしてね。</span>
-          </footer>
-        </section>
+
+          {gameState === "START" && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-[#FFEB3B]/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"
+            >
+              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#FF9800]">
+                <div className="flex justify-center gap-2 mb-4">
+                  <motion.div
+                    animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }}
+                    transition={{ repeat: Infinity, duration: 2, delay: 0 }}
+                  >
+                    <SweetPotatoIcon size={50} color="#E91E63" />
+                  </motion.div>
+                  <motion.div
+                    animate={{ rotate: [0, -10, 10, 0], y: [0, -8, 0] }}
+                    transition={{ repeat: Infinity, duration: 2.2, delay: 0.2 }}
+                  >
+                    <SweetPotatoIcon size={64} color="#9C27B0" />
+                  </motion.div>
+                  <motion.div
+                    animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }}
+                    transition={{ repeat: Infinity, duration: 2.4, delay: 0.4 }}
+                  >
+                    <SweetPotatoIcon size={50} color="#FFD700" />
+                  </motion.div>
+                </div>
+                <h2 className="text-2xl font-black mb-2 text-[#FF5722]">
+                  おいもをほろう！
+                </h2>
+                <p className="text-sm mb-6 font-bold text-[#795548] leading-relaxed">
+                  ゆびでつちをほって、
+                  <br />
+                  「ひっぱれるよ！」が でたら
+                  <br />
+                  おいもを おしつづけよう！
+                  <br />
+                  あぶなくなったら はなしてね！
+                </p>
+                <button
+                  onClick={startGame}
+                  className="bg-[#FF9800] text-white px-8 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#E65100]"
+                >
+                  あそぶ！
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {gameState === "SUCCESS" && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"
+            >
+              <motion.div
+                className="harvest-potato"
+                animate={{ rotate: [-5, 5, -5] }}
+                transition={{ repeat: Infinity, duration: 2 }}
+              >
+                <HarvestPotato type={potatoRef.current.type} />
+              </motion.div>
+              <h2 className="text-3xl font-black mb-2 text-[#4CAF50]">
+                {potatoRef.current.type === "KING"
+                  ? "すごすぎる！！"
+                  : "やったー！"}
+              </h2>
+              <p className="text-sm font-bold text-[#795548] mb-6">
+                {potatoRef.current.type === "KING" ? (
+                  <span className="text-[#FF9800]">
+                    おうごんの キングいもを ゲット！
+                  </span>
+                ) : potatoRef.current.type === "LARGE" ? (
+                  "おおきないもを ゲットしたよ！"
+                ) : (
+                  "おいもを ゲットしたよ！"
+                )}
+              </p>
+              <button
+                onClick={prepareUpgrades}
+                className="bg-[#8BC34A] text-white px-8 py-3 rounded-full font-black text-lg shadow-lg border-b-4 border-[#388E3C]"
+              >
+                つぎへ！
+              </button>
+            </motion.div>
+          )}
+
+          {gameState === "UPGRADE" && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="absolute inset-0 bg-[#E1F5FE] flex flex-col items-center justify-center p-4 text-center"
+            >
+              <h2 className="text-2xl font-black mb-6 text-[#0288D1]">
+                どれを つよくする？
+              </h2>
+              <div className="grid gap-3 w-full max-w-[240px]">
+                {availableUpgrades.map((up) => (
+                  <button
+                    key={up.id}
+                    onClick={() => selectUpgrade(up)}
+                    className="bg-white p-3 rounded-3xl border-4 border-transparent hover:border-[#03A9F4] shadow-md flex items-center gap-3 text-left active:scale-95 transition-all"
+                  >
+                    <div className="bg-[#03A9F4] text-white p-2 rounded-2xl">
+                      {up.icon}
+                    </div>
+                    <div>
+                      <div className="font-black text-sm text-[#01579B]">
+                        {up.name}
+                      </div>
+                      <div className="text-sm font-bold text-[#0288D1]">
+                        {up.description}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => setShowQuitConfirm(true)}
+                className="mt-8 text-sm font-bold text-[#0288D1] underline opacity-60 hover:opacity-100"
+              >
+                タイトルにもどる
+              </button>
+            </motion.div>
+          )}
+
+          {gameState === "FAILED" && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center"
+            >
+              <AlertTriangle size={64} className="text-[#FF5252] mb-4" />
+              <h2 className="text-2xl font-black mb-2">ざんねん...</h2>
+              <p className="text-sm font-bold mb-2">{message}</p>
+              <p className="text-sm font-bold mb-8 opacity-90">
+                土や石をキレイに、ほってから、おいもをひっぱろう！
+              </p>
+              <button
+                onClick={() => {
+                  initLevel(level);
+                  setGameState("PLAYING");
+                }}
+                className="bg-white text-[#FF5252] px-8 py-3 rounded-full font-black text-lg shadow-xl"
+              >
+                おなじ はたけで もういちど！
+              </button>
+            </motion.div>
+          )}
+
+          {gameState === "GAMEOVER" && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="absolute inset-0 bg-[#FF9800] flex flex-col items-center justify-center p-6 text-white text-center"
+            >
+              <h2 className="text-4xl font-black mb-4">おしまい！</h2>
+              <div className="mb-6 bg-white/90 p-4 rounded-3xl shadow-xl border-2 border-white/50 text-[#5D4037]">
+                <div className="text-sm font-bold uppercase tracking-widest mb-1 opacity-60">
+                  あなたの かいきゅう
+                </div>
+                <div
+                  className="text-3xl font-black mb-1 drop-shadow-sm"
+                  style={{ color: rank.color }}
+                >
+                  {rank.name}
+                </div>
+                <div className="text-sm font-bold mb-2 opacity-80">
+                  {rank.desc}
+                </div>
+                <div className="h-px bg-[#5D4037]/10 w-full mb-2" />
+                <div className="text-sm font-bold uppercase tracking-widest mb-1 opacity-60">
+                  スコア
+                </div>
+                <div className="text-5xl font-black text-[#FF9800] drop-shadow-sm">
+                  {score}点
+                </div>
+              </div>
+              <p className="mb-8 font-bold">おいも: {harvestCount}こ</p>
+              <button
+                onClick={startGame}
+                className="bg-white text-[#FF9800] px-10 py-4 rounded-full font-black text-xl shadow-2xl border-b-4 border-gray-200"
+              >
+                もういっかい！
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </main>
+
+      {gameState === "PLAYING" ? (
+        <GameAdvice
+          tension={tension}
+          ready={readyToPull}
+          action={activeAction}
+          paused={showQuitConfirm}
+        />
+      ) : (
+        <p className="pop-hint">土をほる → おいもを長押し！</p>
+      )}
+    </div>
   );
 }

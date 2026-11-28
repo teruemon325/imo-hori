@@ -36,7 +36,7 @@ export function GameAdvice({
           ? {
               mode: "rock",
               Icon: Mountain,
-              title: "石を こわそう！",
+              title: "石は 長押しで こわそう！",
               detail: "そのまま長押し！\nヒビをひろげてこわそう。",
             }
           : ready
