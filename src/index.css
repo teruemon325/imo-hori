@@ -385,3 +385,106 @@ button:focus-visible {
   height: auto;
   margin: 0 auto 12px;
 }
+
+.rank-guide-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px auto 0;
+  padding: 4px 6px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #5d4037;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rank-guide-trigger svg {
+  color: #b96500;
+}
+.rank-guide-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(380px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px 16px 16px;
+  overflow: auto;
+  border: 3px solid #ff9800;
+  border-radius: 24px;
+  background: #fffef5;
+  color: #5d4037;
+  box-shadow: 0 12px 48px #45251d40;
+  text-align: center;
+}
+.rank-guide-dialog::backdrop {
+  background: #30231c99;
+}
+.rank-guide-dialog h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.rank-guide-dialog h2 svg {
+  color: #b96500;
+  flex-shrink: 0;
+}
+.rank-guide-dialog > p {
+  margin: 10px 0 16px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.rank-guide-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rank-guide-dialog th,
+.rank-guide-dialog td {
+  padding: 11px 6px;
+  border-bottom: 1px solid #e4d4b4;
+}
+.rank-guide-dialog thead th {
+  padding-block: 7px;
+  background: #fff0c5;
+  font-weight: 700;
+}
+.rank-guide-dialog tbody th {
+  font-weight: 700;
+}
+.rank-guide-dialog td {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rank-guide-dialog form {
+  margin-top: 18px;
+}
+.rank-guide-dialog form button {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-bottom: 4px solid #cf6700;
+  border-radius: 24px;
+  background: #ff9800;
+  color: #482908;
+  font-size: 16px;
+  font-weight: 700;
+}
+@container (max-width: 300px) {
+  .home-card > p {
+    margin-bottom: 16px;
+  }
+  .rank-guide-trigger {
+    margin-top: 4px;
+  }
+}

@@ -7,6 +7,8 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { HarvestPotato } from "./HarvestPotato";
 import { PotatoPatch } from "./PotatoPatch";
+import { ScoreRankGuide } from "./ScoreRankGuide";
+import { getScoreRank } from "./scoreRanks";
 import { drawPotato } from "./drawPotato";
 import type { PotatoType } from "./potatoArtwork";
 import { GameAdvice } from "./GameAdvice";
@@ -688,39 +690,7 @@ export default function App() {
     setGameState("PLAYING");
   };
 
-  const getRank = (s: number) => {
-    if (s >= 10000)
-      return {
-        name: "伝説のいもほり神",
-        color: "#FFB300",
-        desc: "誰も追いつけない伝説の存在！",
-      };
-    if (s >= 8000)
-      return {
-        name: "いもほりキング",
-        color: "#9C27B0",
-        desc: "あなたこそがおいもの王様！",
-      };
-    if (s >= 5000)
-      return {
-        name: "いもほり職人",
-        color: "#3F51B5",
-        desc: "すごい！プロ顔負け！",
-      };
-    if (s >= 1000)
-      return {
-        name: "いもほり農家",
-        color: "#2E7D32",
-        desc: "なかなかの腕前！",
-      };
-    return {
-      name: "みならい農家",
-      color: "#5D4037",
-      desc: "まだまだこれから！",
-    };
-  };
-
-  const rank = getRank(score);
+  const rank = getScoreRank(score);
 
   return (
     <div className="pop-game">
@@ -875,7 +845,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               className="absolute inset-0 bg-[#FFEB3B]/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"
             >
-              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#FF9800]">
+              <div className="home-card bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#FF9800]">
                 <PotatoPatch />
                 <h2 className="text-2xl font-black mb-2 text-[#FF5722]">
                   おいもをほろう！
@@ -895,6 +865,7 @@ export default function App() {
                 >
                   あそぶ！
                 </button>
+                <ScoreRankGuide />
               </div>
             </motion.div>
           )}
