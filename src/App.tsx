@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { HarvestPotato } from "./HarvestPotato";
 import { PotatoPatch } from "./PotatoPatch";
-import { drawPotato, preloadPotatoSprites } from "./drawPotato";
+import { drawPotato } from "./drawPotato";
 import type { PotatoType } from "./potatoArtwork";
 import { GameAdvice } from "./GameAdvice";
 import { drawRock } from "./drawRock";
@@ -170,9 +170,6 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    preloadPotatoSprites();
-  }, []);
   const [gameState, setGameState] = useState<GameState>("START");
   const [score, setScore] = useState(0);
   const [tension, setTension] = useState(0);

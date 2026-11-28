@@ -1,29 +1,6 @@
-import {
-  POTATO_BODY,
-  potatoImageSource,
-  type PotatoMood,
-  type PotatoType,
-} from "./potatoArtwork";
+import { ORIGINAL_POTATO_COLORS, type PotatoType } from "./potatoArtwork";
 
-const sprites = new Map<string, HTMLImageElement>();
-function sprite(type: PotatoType, mood: PotatoMood) {
-  const key = `${type}-${mood}`;
-  let image = sprites.get(key);
-  if (!image) {
-    image = new Image();
-    image.src = potatoImageSource(type, mood);
-    sprites.set(key, image);
-  }
-  return image;
-}
-
-export function preloadPotatoSprites() {
-  for (const type of ["NORMAL", "LARGE", "KING"] as const) {
-    sprite(type, "happy");
-    sprite(type, "worried");
-  }
-}
-
+/** Original in-game character, preserving its shape, colors and expressions. */
 export function drawPotato(
   ctx: CanvasRenderingContext2D,
   potato: {
@@ -35,23 +12,58 @@ export function drawPotato(
   },
   tension: number,
 ) {
-  const image = sprite(potato.type, tension > 60 ? "worried" : "happy");
-  if (!image.complete || !image.naturalWidth) return;
-  const scaleX = potato.width / POTATO_BODY.width;
-  const scaleY = potato.height / POTATO_BODY.height;
   ctx.save();
   ctx.translate(potato.x, potato.y);
   if (tension > 50)
     ctx.translate(
-      ((Math.random() - 0.5) * tension) / 6,
-      ((Math.random() - 0.5) * tension) / 6,
+      (Math.random() - 0.5) * (tension / 6),
+      (Math.random() - 0.5) * (tension / 6),
     );
-  ctx.drawImage(
-    image,
-    -POTATO_BODY.centerX * scaleX,
-    -POTATO_BODY.centerY * scaleY,
-    200 * scaleX,
-    260 * scaleY,
+
+  // Potato Body
+  ctx.fillStyle = "#5D2906";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, potato.width / 2, potato.height / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ORIGINAL_POTATO_COLORS[potato.type];
+  ctx.beginPath();
+  ctx.ellipse(
+    0,
+    0,
+    potato.width / 2 - 4,
+    potato.height / 2 - 4,
+    0,
+    0,
+    Math.PI * 2,
   );
+  ctx.fill();
+
+  // Cute Face
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(-10, -10, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(10, -10, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "black";
+  ctx.beginPath();
+  ctx.arc(-10, -10, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(10, -10, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mouth
+  ctx.strokeStyle = "black";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (tension > 60) {
+    ctx.arc(0, 15, 8, Math.PI, 0); // Sad/Worried
+  } else {
+    ctx.arc(0, 5, 8, 0, Math.PI); // Happy
+  }
+  ctx.stroke();
+
   ctx.restore();
 }
