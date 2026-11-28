@@ -1,6 +1,6 @@
 export const DIRT_GRID_SIZE = 16;
 export const FIXED_STEP_MS = 1000 / 60;
-export const DIG_RADIUS_INCREMENT = 0.5;
+export const DIG_RADIUS_INCREMENT = 0.375;
 
 // Integer radii retain the original square brush. Fractional upgrades gradually
 // affect its outer cells instead of rounding away the upgrade or clearing a full ring.
