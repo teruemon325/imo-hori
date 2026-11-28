@@ -3,34 +3,56 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { DIRT_GRID_SIZE, canGrabPotato, createStepClock, getStuckness, isReadyToPull } from './gameMechanics';
-import { Shovel, Hand, BicepsFlexed, RotateCcw, Trophy, AlertTriangle, Info, Timer, Target, Gem, Zap, Heart, Clock, Star, Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { PotatoGarden } from "./PotatoGarden";
+import {
+  DIRT_GRID_SIZE,
+  canGrabPotato,
+  createStepClock,
+  getStuckness,
+  isReadyToPull,
+} from "./gameMechanics";
+import {
+  Shovel,
+  Hand,
+  BicepsFlexed,
+  Trophy,
+  AlertTriangle,
+  Timer,
+  Clock,
+  Star,
+  Volume2,
+  VolumeX,
+  Sprout,
+  ArrowRight,
+  Leaf,
+} from "lucide-react";
 
 // --- Sound Manager ---
 
 const soundManager = {
   ctx: null as AudioContext | null,
   isMuted: false,
-  
+
   init() {
     if (!this.ctx) {
-      this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      this.ctx = new (window.AudioContext ||
+        (window as any).webkitAudioContext)();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === "suspended") {
       this.ctx.resume();
     }
   },
 
-  playSE(type: 'dig' | 'pull' | 'success' | 'fail' | 'gameover', params?: any) {
+  playSE(type: "dig" | "pull" | "success" | "fail" | "gameover", params?: any) {
     if (this.isMuted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    
-    if (type === 'dig') {
+
+    if (type === "dig") {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'sine';
+      osc.type = "sine";
       osc.frequency.setValueAtTime(150 + Math.random() * 100, now);
       gain.gain.setValueAtTime(0.1, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
@@ -39,11 +61,11 @@ const soundManager = {
       osc.start();
       osc.stop(now + 0.05);
     }
-    
-    if (type === 'pull') {
+
+    if (type === "pull") {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'sine';
+      osc.type = "sine";
       osc.frequency.setValueAtTime(200 + (params?.tension || 0) * 3, now);
       gain.gain.setValueAtTime(0.05, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
@@ -53,8 +75,8 @@ const soundManager = {
       osc.stop(now + 0.1);
     }
 
-    if (type === 'success') {
-      const freqs = [523.25, 659.25, 783.99, 1046.50];
+    if (type === "success") {
+      const freqs = [523.25, 659.25, 783.99, 1046.5];
       freqs.forEach((f, i) => {
         const osc = this.ctx!.createOscillator();
         const gain = this.ctx!.createGain();
@@ -68,10 +90,10 @@ const soundManager = {
       });
     }
 
-    if (type === 'fail') {
+    if (type === "fail") {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
+      osc.type = "sawtooth";
       osc.frequency.setValueAtTime(200, now);
       osc.frequency.exponentialRampToValueAtTime(50, now + 0.5);
       gain.gain.setValueAtTime(0.1, now);
@@ -82,8 +104,8 @@ const soundManager = {
       osc.stop(now + 0.5);
     }
 
-    if (type === 'gameover') {
-      const freqs = [392.00, 349.23, 329.63, 261.63];
+    if (type === "gameover") {
+      const freqs = [392.0, 349.23, 329.63, 261.63];
       freqs.forEach((f, i) => {
         const osc = this.ctx!.createOscillator();
         const gain = this.ctx!.createGain();
@@ -96,12 +118,18 @@ const soundManager = {
         osc.stop(now + i * 0.2 + 0.5);
       });
     }
-  }
+  },
 };
 
 // --- Types & Constants ---
 
-type GameState = 'START' | 'PLAYING' | 'SUCCESS' | 'FAILED' | 'GAMEOVER' | 'UPGRADE';
+type GameState =
+  | "START"
+  | "PLAYING"
+  | "SUCCESS"
+  | "FAILED"
+  | "GAMEOVER"
+  | "UPGRADE";
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 480;
@@ -111,7 +139,7 @@ interface Potato {
   y: number;
   width: number;
   height: number;
-  type: 'NORMAL' | 'LARGE' | 'KING';
+  type: "NORMAL" | "LARGE" | "KING";
   color: string;
 }
 
@@ -140,48 +168,70 @@ interface Upgrade {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const SweetPotatoIcon = ({ size = 48, className = "", color = "#9C27B0" }: { size?: number, className?: string, color?: string }) => (
-  <svg 
-    width={size} 
-    height={size} 
-    viewBox="0 0 100 100" 
+const SweetPotatoIcon = ({
+  size = 48,
+  className = "",
+  color = "#a65c7a",
+}: {
+  size?: number;
+  className?: string;
+  color?: string;
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 100 100"
     className={className}
-    fill="none" 
+    fill="none"
     xmlns="http://www.w3.org/2000/svg"
   >
-    <path 
-      d="M5,50 C15,30 35,25 50,25 C65,25 85,30 95,50 C85,70 65,75 50,75 C35,75 15,70 5,50 Z" 
-      fill={color} 
-      stroke="#4A148C" 
+    <path
+      d="M5,50 C15,30 35,25 50,25 C65,25 85,30 95,50 C85,70 65,75 50,75 C35,75 15,70 5,50 Z"
+      fill={color}
+      stroke="#754353"
       strokeWidth="3"
     />
     <circle cx="40" cy="45" r="3" fill="white" />
     <circle cx="40" cy="45" r="1.5" fill="black" />
     <circle cx="60" cy="45" r="3" fill="white" />
     <circle cx="60" cy="45" r="1.5" fill="black" />
-    <path d="M45,55 Q50,62 55,55" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" />
-    <ellipse cx="30" cy="35" rx="10" ry="3" fill="white" fillOpacity="0.2" transform="rotate(-10 30 35)" />
-    <circle cx="20" cy="55" r="1" fill="#4A148C" opacity="0.3" />
-    <circle cx="80" cy="45" r="1" fill="#4A148C" opacity="0.3" />
-    <circle cx="50" cy="65" r="1" fill="#4A148C" opacity="0.3" />
+    <path
+      d="M45,55 Q50,62 55,55"
+      stroke="white"
+      strokeWidth="2"
+      fill="none"
+      strokeLinecap="round"
+    />
+    <ellipse
+      cx="30"
+      cy="35"
+      rx="10"
+      ry="3"
+      fill="white"
+      fillOpacity="0.2"
+      transform="rotate(-10 30 35)"
+    />
+    <circle cx="20" cy="55" r="1" fill="#754353" opacity="0.3" />
+    <circle cx="80" cy="45" r="1" fill="#754353" opacity="0.3" />
+    <circle cx="50" cy="65" r="1" fill="#754353" opacity="0.3" />
   </svg>
 );
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [gameState, setGameState] = useState<GameState>('START');
+  const [gameState, setGameState] = useState<GameState>("START");
   const [score, setScore] = useState(0);
   const [tension, setTension] = useState(0);
   const pullingRef = useRef(false);
   const tensionRef = useRef(0);
   const [readyToPull, setReadyToPull] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
   const [timeLeft, setTimeLeft] = useState(60);
   const timeLeftRef = useRef(timeLeft);
   timeLeftRef.current = timeLeft;
   const [harvestCount, setHarvestCount] = useState(0);
   const [level, setLevel] = useState(1);
-  
+
   // Upgrades state
   const [digRadius, setDigRadius] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -191,14 +241,14 @@ export default function App() {
     soundManager.init();
     if (bgmIntervalRef.current) return;
 
-    const notes = [261.63, 329.63, 392.00, 440.00, 523.25, 440.00, 392.00, 329.63];
+    const notes = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63];
     let step = 0;
     bgmIntervalRef.current = window.setInterval(() => {
       if (soundManager.isMuted || !soundManager.ctx) return;
       const now = soundManager.ctx.currentTime;
       const osc = soundManager.ctx.createOscillator();
       const gain = soundManager.ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(notes[step % notes.length], now);
       gain.gain.setValueAtTime(0.03, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
@@ -222,7 +272,11 @@ export default function App() {
   }, [isMuted]);
 
   useEffect(() => {
-    if (gameState === 'PLAYING' || gameState === 'START' || gameState === 'UPGRADE') {
+    if (
+      gameState === "PLAYING" ||
+      gameState === "START" ||
+      gameState === "UPGRADE"
+    ) {
       playBGM();
     } else {
       stopBGM();
@@ -231,8 +285,8 @@ export default function App() {
   }, [gameState, playBGM, stopBGM]);
 
   useEffect(() => {
-    if (gameState === 'GAMEOVER') {
-      soundManager.playSE('gameover');
+    if (gameState === "GAMEOVER") {
+      soundManager.playSE("gameover");
     }
   }, [gameState]);
   const [tensionResistance, setTensionResistance] = useState(1);
@@ -245,7 +299,14 @@ export default function App() {
   // Game state refs
   const dirtRef = useRef<number[][]>([]);
   const rocksRef = useRef<Rock[]>([]);
-  const potatoRef = useRef<Potato>({ x: 160, y: 320, width: 60, height: 120, type: 'NORMAL', color: '#A0522D' });
+  const potatoRef = useRef<Potato>({
+    x: 160,
+    y: 320,
+    width: 60,
+    height: 120,
+    type: "NORMAL",
+    color: "#A0522D",
+  });
   const mousePosRef = useRef({ x: 0, y: 0, isDown: false });
   const particlesRef = useRef<Particle[]>([]);
 
@@ -254,8 +315,8 @@ export default function App() {
       if (e.touches.length > 1) return; // Allow pinch-zoom if needed, but usually not for games
       e.preventDefault();
     };
-    document.addEventListener('touchmove', preventDefault, { passive: false });
-    return () => document.removeEventListener('touchmove', preventDefault);
+    document.addEventListener("touchmove", preventDefault, { passive: false });
+    return () => document.removeEventListener("touchmove", preventDefault);
   }, []);
 
   const initLevel = useCallback((currentLevel: number) => {
@@ -272,41 +333,47 @@ export default function App() {
     dirtRef.current = grid;
 
     // Determine potato type based on level with some randomness
-    let type: Potato['type'] = 'NORMAL';
+    let type: Potato["type"] = "NORMAL";
     const rand = Math.random();
-    
+
     if (currentLevel === 1) {
       // Level 1: Mostly normal, rare large
-      type = rand > 0.9 ? 'LARGE' : 'NORMAL';
+      type = rand > 0.9 ? "LARGE" : "NORMAL";
     } else if (currentLevel === 2) {
       // Level 2: Normal, Large, very rare King
-      if (rand > 0.95) type = 'KING';
-      else if (rand > 0.6) type = 'LARGE';
-      else type = 'NORMAL';
+      if (rand > 0.95) type = "KING";
+      else if (rand > 0.6) type = "LARGE";
+      else type = "NORMAL";
     } else {
       // Level 3+: All types possible, King becomes more common
-      const kingChance = Math.min(0.4, 0.1 + (currentLevel * 0.05));
-      if (rand < kingChance) type = 'KING';
-      else if (rand < 0.6) type = 'LARGE';
-      else type = 'NORMAL';
+      const kingChance = Math.min(0.4, 0.1 + currentLevel * 0.05);
+      if (rand < kingChance) type = "KING";
+      else if (rand < 0.6) type = "LARGE";
+      else type = "NORMAL";
     }
 
-    let w = 60, h = 120, color = '#E91E63'; // Normal: Pinkish-purple
-    if (type === 'LARGE') { 
-      w = 80; h = 150; color = '#9C27B0'; // Large: Deep purple
+    let w = 60,
+      h = 120,
+      color = "#ad6b85"; // Normal: Pinkish-purple
+    if (type === "LARGE") {
+      w = 80;
+      h = 150;
+      color = "#a65c7a"; // Large: Deep purple
     }
-    if (type === 'KING') { 
-      w = 100; h = 180; color = '#FFD700'; // King: Golden!
+    if (type === "KING") {
+      w = 100;
+      h = 180;
+      color = "#d5ae57"; // King: Golden!
     }
 
     const padding = 40;
     potatoRef.current = {
       x: padding + Math.random() * (CANVAS_WIDTH - padding * 2),
-      y: 250 + (Math.random() * 100),
+      y: 250 + Math.random() * 100,
       width: w,
       height: h,
       type,
-      color
+      color,
     };
 
     const rocks: Rock[] = [];
@@ -315,7 +382,7 @@ export default function App() {
       rocks.push({
         r: Math.floor(rows / 2 + Math.random() * (rows / 2)),
         c: Math.floor(Math.random() * cols),
-        health: 3.0
+        health: 3.0,
       });
     }
     rocksRef.current = rocks;
@@ -328,11 +395,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (gameState !== 'PLAYING' || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm) return;
     const timer = setInterval(() => {
-      setTimeLeft(prev => {
+      setTimeLeft((prev) => {
         if (prev <= 1) {
-          setGameState('GAMEOVER');
+          setGameState("GAMEOVER");
           return 0;
         }
         return prev - 1;
@@ -343,7 +410,7 @@ export default function App() {
 
   // Discard held input whenever a dialog or result interrupts play.
   useEffect(() => {
-    if (showQuitConfirm || gameState !== 'PLAYING') {
+    if (showQuitConfirm || gameState !== "PLAYING") {
       mousePosRef.current.isDown = false;
       pullingRef.current = false;
     }
@@ -351,11 +418,11 @@ export default function App() {
 
   // Game Loop
   useEffect(() => {
-    if (gameState !== 'PLAYING' || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     let animationFrameId: number;
@@ -368,20 +435,25 @@ export default function App() {
       if (isDown && !isPulling) {
         const r = Math.floor(my / DIRT_GRID_SIZE);
         const c = Math.floor(mx / DIRT_GRID_SIZE);
-        
+
         const rLimit = Math.floor(digRadius);
         for (let dr = -rLimit; dr <= rLimit; dr++) {
           for (let dc = -rLimit; dc <= rLimit; dc++) {
             const nr = r + dr;
             const nc = c + dc;
             if (dirtRef.current[nr]?.[nc] !== undefined) {
-              const rock = rocksRef.current.find(rk => rk.r === nr && rk.c === nc);
+              const rock = rocksRef.current.find(
+                (rk) => rk.r === nr && rk.c === nc,
+              );
               if (rock && rock.health > 0) {
                 rock.health -= 0.08;
-                if (Math.random() > 0.7) soundManager.playSE('dig');
+                if (Math.random() > 0.7) soundManager.playSE("dig");
               } else if (dirtRef.current[nr][nc] > 0) {
-                dirtRef.current[nr][nc] = Math.max(0, dirtRef.current[nr][nc] - 0.25);
-                if (Math.random() > 0.7) soundManager.playSE('dig');
+                dirtRef.current[nr][nc] = Math.max(
+                  0,
+                  dirtRef.current[nr][nc] - 0.25,
+                );
+                if (Math.random() > 0.7) soundManager.playSE("dig");
                 if (Math.random() > 0.6) {
                   particlesRef.current.push({
                     x: mx + (Math.random() - 0.5) * 15,
@@ -389,7 +461,7 @@ export default function App() {
                     vx: (Math.random() - 0.5) * 5,
                     vy: (Math.random() - 2) * 4,
                     life: 1.0,
-                    color: '#795548'
+                    color: "#795548",
                   });
                 }
               }
@@ -399,27 +471,35 @@ export default function App() {
       }
 
       // 2. Particles update
-      particlesRef.current.forEach(p => {
+      particlesRef.current.forEach((p) => {
         p.x += p.vx;
         p.y += p.vy;
         p.vy += 0.25;
         p.life -= 0.03;
       });
-      particlesRef.current = particlesRef.current.filter(p => p.life > 0);
+      particlesRef.current = particlesRef.current.filter((p) => p.life > 0);
 
       // 3. Potato Physics
       const potato = potatoRef.current;
-      const normalizedStuck = getStuckness(potato, dirtRef.current, rocksRef.current);
+      const normalizedStuck = getStuckness(
+        potato,
+        dirtRef.current,
+        rocksRef.current,
+      );
 
       if (isPulling && isDown) {
         const resistance = normalizedStuck * 7;
         const netForce = pullPower - resistance;
         potato.y -= netForce;
 
-        if (Math.random() > 0.85) soundManager.playSE('pull', { tension: tensionRef.current });
+        if (Math.random() > 0.85)
+          soundManager.playSE("pull", { tension: tensionRef.current });
 
         if (resistance > 1.2) {
-          tensionRef.current = Math.min(100, tensionRef.current + (resistance * 0.5) / tensionResistance);
+          tensionRef.current = Math.min(
+            100,
+            tensionRef.current + (resistance * 0.5) / tensionResistance,
+          );
         } else {
           tensionRef.current = Math.max(0, tensionRef.current - 0.8);
         }
@@ -429,18 +509,19 @@ export default function App() {
       }
 
       if (potato.y < 80) {
-        setGameState('SUCCESS');
-        soundManager.playSE('success');
-        const bonus = potato.type === 'KING' ? 500 : potato.type === 'LARGE' ? 200 : 100;
-        setScore(prev => prev + Math.floor((100 - tensionRef.current) + bonus));
-        setHarvestCount(prev => prev + 1);
+        setGameState("SUCCESS");
+        soundManager.playSE("success");
+        const bonus =
+          potato.type === "KING" ? 500 : potato.type === "LARGE" ? 200 : 100;
+        setScore((prev) => prev + Math.floor(100 - tensionRef.current + bonus));
+        setHarvestCount((prev) => prev + 1);
         return false;
       }
-      
+
       if (tensionRef.current >= 100) {
-        setGameState('FAILED');
-        soundManager.playSE('fail');
-        setMessage('ポキッ！おれちゃった...');
+        setGameState("FAILED");
+        soundManager.playSE("fail");
+        setMessage("ポキッ！おれちゃった...");
         return false;
       }
 
@@ -452,42 +533,138 @@ export default function App() {
       const timeFactor = Math.min(1, timeLeftRef.current / 60);
       const tension = tensionRef.current;
       const isPulling = pullingRef.current;
-      
-      // Sky
-      const skyR = Math.floor(lerp(255, 33, timeFactor));
-      const skyG = Math.floor(lerp(215, 150, timeFactor));
-      const skyB = Math.floor(lerp(0, 243, timeFactor));
-      ctx.fillStyle = `rgb(${skyR}, ${skyG}, ${skyB})`;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-      // Sun/Moon
-      ctx.fillStyle = timeFactor > 0.3 ? '#FFEB3B' : '#FFF9C4';
+      // Soft sky and a warm soil bed stay legible throughout the countdown.
+      const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+      sky.addColorStop(0, timeFactor > 0.3 ? "#d9e8cb" : "#edcfaa");
+      sky.addColorStop(0.26, "#edf0d8");
+      sky.addColorStop(0.27, "#dfc49d");
+      sky.addColorStop(1, "#c4a27e");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.fillStyle = "#f3d58b";
       ctx.beginPath();
-      ctx.arc(CANVAS_WIDTH - 50, 50, 20, 0, Math.PI * 2);
+      ctx.arc(270, 45, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fffbeb";
+      for (const [x, y] of [
+        [44, 44],
+        [194, 75],
+      ]) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, 28, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(x - 5, y - 5, 14, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#a4b885";
+      ctx.beginPath();
+      ctx.moveTo(0, 124);
+      ctx.quadraticCurveTo(85, 88, 170, 124);
+      ctx.quadraticCurveTo(250, 99, 320, 124);
+      ctx.lineTo(320, 140);
+      ctx.lineTo(0, 140);
       ctx.fill();
 
       // Potato
       const potato = potatoRef.current;
       ctx.save();
       ctx.translate(potato.x, potato.y);
-      if (tension > 50) ctx.translate((Math.random() - 0.5) * (tension / 6), (Math.random() - 0.5) * (tension / 6));
-      
+      if (tension > 50)
+        ctx.translate(
+          (Math.random() - 0.5) * (tension / 6),
+          (Math.random() - 0.5) * (tension / 6),
+        );
+
       // Potato Body
-      ctx.fillStyle = '#5D2906';
-      ctx.beginPath(); ctx.ellipse(0, 0, potato.width / 2, potato.height / 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = potato.color;
-      ctx.beginPath(); ctx.ellipse(0, 0, potato.width / 2 - 4, potato.height / 2 - 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5D2906";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, potato.width / 2, potato.height / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const skin = ctx.createLinearGradient(
+        -potato.width / 2,
+        0,
+        potato.width / 2,
+        0,
+      );
+      skin.addColorStop(0, "#c47f92");
+      skin.addColorStop(
+        0.45,
+        potato.type === "KING"
+          ? "#dfb65b"
+          : potato.type === "LARGE"
+            ? "#966080"
+            : "#b46a86",
+      );
+      skin.addColorStop(1, potato.type === "KING" ? "#b9873e" : "#77455f");
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.ellipse(
+        0,
+        0,
+        potato.width / 2 - 4,
+        potato.height / 2 - 4,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+
+      // A little sprout and soft highlights give each potato a storybook character.
+      ctx.strokeStyle = "#60824d";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, -potato.height / 2 + 2);
+      ctx.lineTo(2, -potato.height / 2 - 14);
+      ctx.stroke();
+      ctx.fillStyle = "#82a063";
+      ctx.beginPath();
+      ctx.ellipse(-6, -potato.height / 2 - 12, 10, 5, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(10, -potato.height / 2 - 18, 11, 5, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f1b7be77";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.ellipse(
+        -potato.width / 5,
+        -10,
+        potato.width / 8,
+        potato.height / 3,
+        0,
+        Math.PI,
+        Math.PI * 1.4,
+      );
+      ctx.stroke();
+      ctx.fillStyle = "#e6a1a1";
+      ctx.beginPath();
+      ctx.ellipse(-18, 1, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(18, 1, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
 
       // Cute Face
-      ctx.fillStyle = 'white';
-      ctx.beginPath(); ctx.arc(-10, -10, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(10, -10, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'black';
-      ctx.beginPath(); ctx.arc(-10, -10, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(10, -10, 3, 0, Math.PI * 2); ctx.fill();
-      
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(-10, -10, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(10, -10, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "black";
+      ctx.beginPath();
+      ctx.arc(-10, -10, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(10, -10, 3, 0, Math.PI * 2);
+      ctx.fill();
+
       // Mouth
-      ctx.strokeStyle = 'black';
+      ctx.strokeStyle = "black";
       ctx.lineWidth = 2;
       ctx.beginPath();
       if (tension > 60) {
@@ -504,32 +681,71 @@ export default function App() {
       for (let r = 0; r < grid.length; r++) {
         for (let c = 0; c < grid[r].length; c++) {
           const val = grid[r][c];
-          const rock = rocksRef.current.find(rk => rk.r === r && rk.c === c);
+          const rock = rocksRef.current.find((rk) => rk.r === r && rk.c === c);
           if (rock && rock.health > 0) {
-            ctx.fillStyle = `rgba(158, 158, 158, ${rock.health / 3})`;
+            ctx.fillStyle = `rgba(139, 139, 119, ${rock.health / 3})`;
             ctx.beginPath();
-            ctx.roundRect(c * DIRT_GRID_SIZE, r * DIRT_GRID_SIZE, DIRT_GRID_SIZE, DIRT_GRID_SIZE, 4);
+            ctx.roundRect(
+              c * DIRT_GRID_SIZE,
+              r * DIRT_GRID_SIZE,
+              DIRT_GRID_SIZE,
+              DIRT_GRID_SIZE,
+              4,
+            );
             ctx.fill();
           } else if (val > 0) {
             const depthFactor = r / grid.length;
-            ctx.fillStyle = `rgba(${Math.floor(lerp(121, 78, depthFactor))}, ${Math.floor(lerp(85, 52, depthFactor))}, ${Math.floor(lerp(72, 46, depthFactor))}, ${val})`;
-            ctx.fillRect(c * DIRT_GRID_SIZE, r * DIRT_GRID_SIZE, DIRT_GRID_SIZE, DIRT_GRID_SIZE);
+            ctx.fillStyle = `rgba(${Math.floor(lerp(165, 110, depthFactor))}, ${Math.floor(lerp(116, 73, depthFactor))}, ${Math.floor(lerp(77, 55, depthFactor))}, ${val})`;
+            ctx.fillRect(
+              c * DIRT_GRID_SIZE,
+              r * DIRT_GRID_SIZE,
+              DIRT_GRID_SIZE,
+              DIRT_GRID_SIZE,
+            );
+            // Stable grain, without adding randomness to gameplay or flickering each frame.
+            ctx.fillStyle = `rgba(237, 195, 137, ${val * 0.28})`;
+            ctx.fillRect(
+              c * DIRT_GRID_SIZE + ((r * 7 + c * 3) % 12),
+              r * DIRT_GRID_SIZE + ((r * 3 + c * 7) % 12),
+              2,
+              1,
+            );
+            if (r === 8) {
+              ctx.fillStyle = `rgba(109, 140, 77, ${val})`;
+              ctx.fillRect(
+                c * DIRT_GRID_SIZE,
+                r * DIRT_GRID_SIZE,
+                DIRT_GRID_SIZE,
+                4 + (c % 3),
+              );
+            }
           }
         }
       }
 
       // Draw Particles
-      particlesRef.current.forEach(p => {
+      particlesRef.current.forEach((p) => {
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.life;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
       });
       ctx.globalAlpha = 1.0;
 
       if (!isPulling) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.lineWidth = 3;
         ctx.setLineDash([5, 5]);
-        ctx.beginPath(); ctx.arc(mousePosRef.current.x, mousePosRef.current.y, (digRadius + 0.5) * DIRT_GRID_SIZE, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(
+          mousePosRef.current.x,
+          mousePosRef.current.y,
+          (digRadius + 0.5) * DIRT_GRID_SIZE,
+          0,
+          Math.PI * 2,
+        );
+        ctx.stroke();
         ctx.setLineDash([]);
       }
     };
@@ -540,7 +756,9 @@ export default function App() {
       const steps = advance(now);
       for (let i = 0; i < steps && playing; i++) playing = step();
       setTension(tensionRef.current);
-      setReadyToPull(isReadyToPull(potatoRef.current, dirtRef.current, rocksRef.current));
+      setReadyToPull(
+        isReadyToPull(potatoRef.current, dirtRef.current, rocksRef.current),
+      );
       draw();
       if (playing) animationFrameId = requestAnimationFrame(update);
     };
@@ -550,64 +768,98 @@ export default function App() {
   }, [gameState, showQuitConfirm, digRadius, tensionResistance, pullPower]);
 
   const handleMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
-    if (gameState !== 'PLAYING' || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = ('touches' in e) ? e.touches[0].clientX : e.clientX;
-    const x = (clientX - rect.left) * CANVAS_WIDTH / rect.width;
-    const clientY = ('touches' in e) ? e.touches[0].clientY : e.clientY;
-    const y = (clientY - rect.top) * CANVAS_HEIGHT / rect.height;
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const x = ((clientX - rect.left) * CANVAS_WIDTH) / rect.width;
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    const y = ((clientY - rect.top) * CANVAS_HEIGHT) / rect.height;
     mousePosRef.current = { x, y, isDown: true };
     const potato = potatoRef.current;
-    pullingRef.current = canGrabPotato(x, y, potato, dirtRef.current, rocksRef.current);
+    pullingRef.current = canGrabPotato(
+      x,
+      y,
+      potato,
+      dirtRef.current,
+      rocksRef.current,
+    );
   };
 
   const handleMouseMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (gameState !== 'PLAYING' || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = ('touches' in e) ? e.touches[0].clientX : e.clientX;
-    const x = (clientX - rect.left) * CANVAS_WIDTH / rect.width;
-    const clientY = ('touches' in e) ? e.touches[0].clientY : e.clientY;
-    const y = (clientY - rect.top) * CANVAS_HEIGHT / rect.height;
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+    const x = ((clientX - rect.left) * CANVAS_WIDTH) / rect.width;
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    const y = ((clientY - rect.top) * CANVAS_HEIGHT) / rect.height;
     mousePosRef.current = { ...mousePosRef.current, x, y };
   };
 
-  const handleMouseUp = () => { mousePosRef.current.isDown = false; pullingRef.current = false; };
+  const handleMouseUp = () => {
+    mousePosRef.current.isDown = false;
+    pullingRef.current = false;
+  };
 
   const startGame = () => {
     soundManager.init();
-    setLevel(1); setScore(0); setHarvestCount(0); setTimeLeft(60);
-    setDigRadius(1); setTensionResistance(1); setPullPower(4);
-    setHasTimeUpgraded(false); setShowQuitConfirm(false);
-    initLevel(1); setGameState('PLAYING');
+    setLevel(1);
+    setScore(0);
+    setHarvestCount(0);
+    setTimeLeft(60);
+    setDigRadius(1);
+    setTensionResistance(1);
+    setPullPower(4);
+    setHasTimeUpgraded(false);
+    setShowQuitConfirm(false);
+    initLevel(1);
+    setGameState("PLAYING");
   };
 
   const prepareUpgrades = () => {
     const pool: Upgrade[] = [
-      { id: 'radius', name: 'ひろくほる', description: 'もっとたくさんほれるよ！', icon: <Shovel />, effect: () => setDigRadius(prev => prev + 1) },
-      { id: 'tension', name: 'やさしい手', description: 'いもがおれにくくなるよ！', icon: <Hand />, effect: () => setTensionResistance(prev => prev + 0.2) },
-      { id: 'power', name: 'ちからもち', description: 'ひっぱる力がつよくなるよ！', icon: <BicepsFlexed />, effect: () => setPullPower(prev => prev + 0.4) },
+      {
+        id: "radius",
+        name: "ひろくほる",
+        description: "もっとたくさんほれるよ！",
+        icon: <Shovel />,
+        effect: () => setDigRadius((prev) => prev + 1),
+      },
+      {
+        id: "tension",
+        name: "やさしい手",
+        description: "いもがおれにくくなるよ！",
+        icon: <Hand />,
+        effect: () => setTensionResistance((prev) => prev + 0.2),
+      },
+      {
+        id: "power",
+        name: "ちからもち",
+        description: "ひっぱる力がつよくなるよ！",
+        icon: <BicepsFlexed />,
+        effect: () => setPullPower((prev) => prev + 0.4),
+      },
     ];
-    
+
     if (!hasTimeUpgraded) {
-      pool.push({ 
-        id: 'time', 
-        name: 'おひさま', 
-        description: 'じかんがふえるよ！', 
-        icon: <Clock />, 
+      pool.push({
+        id: "time",
+        name: "おひさま",
+        description: "じかんがふえるよ！",
+        icon: <Clock />,
         effect: () => {
-          setTimeLeft(prev => prev + 10);
+          setTimeLeft((prev) => prev + 10);
           setHasTimeUpgraded(true);
-        } 
+        },
       });
     }
 
     const shuffled = [...pool].sort(() => 0.5 - Math.random());
     setAvailableUpgrades(shuffled.slice(0, 3));
-    setGameState('UPGRADE');
+    setGameState("UPGRADE");
   };
 
   const selectUpgrade = (upgrade: Upgrade) => {
@@ -615,218 +867,438 @@ export default function App() {
     const nextLvl = level + 1;
     setLevel(nextLvl);
     initLevel(nextLvl);
-    setGameState('PLAYING');
+    setGameState("PLAYING");
   };
 
   const getRank = (s: number) => {
-    if (s >= 10000) return { name: '伝説のいもほり神', color: '#FFB300', desc: '誰も追いつけない伝説の存在！' };
-    if (s >= 8000) return { name: 'いもほりキング', color: '#9C27B0', desc: 'あなたこそがおいもの王様！' };
-    if (s >= 5000) return { name: 'いもほり職人', color: '#3F51B5', desc: 'すごい！プロ顔負け！' };
-    if (s >= 1000) return { name: 'いもほり農家', color: '#2E7D32', desc: 'なかなかの腕前！' };
-    return { name: 'みならい農家', color: '#5D4037', desc: 'まだまだこれから！' };
+    if (s >= 10000)
+      return {
+        name: "伝説のいもほり神",
+        color: "#FFB300",
+        desc: "誰も追いつけない伝説の存在！",
+      };
+    if (s >= 8000)
+      return {
+        name: "いもほりキング",
+        color: "#9C27B0",
+        desc: "あなたこそがおいもの王様！",
+      };
+    if (s >= 5000)
+      return {
+        name: "いもほり職人",
+        color: "#3F51B5",
+        desc: "すごい！プロ顔負け！",
+      };
+    if (s >= 1000)
+      return {
+        name: "いもほり農家",
+        color: "#2E7D32",
+        desc: "なかなかの腕前！",
+      };
+    return {
+      name: "みならい農家",
+      color: "#5D4037",
+      desc: "まだまだこれから！",
+    };
   };
 
   const rank = getRank(score);
 
   return (
-    <div className="h-[100dvh] w-full bg-[#FFF9C4] font-sans text-[#5D4037] flex flex-col items-center justify-center p-2 overflow-hidden select-none touch-none">
-      <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="mb-2 text-center relative w-full max-w-[320px]">
-        <h1 className="text-3xl font-black mb-1 text-[#FF5722] drop-shadow-sm">おいもほり！</h1>
-        <div className="flex gap-4 justify-center text-xs font-bold text-[#795548]">
-          <span className="flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-full">はたけ {level}</span>
-          <span className="flex items-center gap-1 bg-white/50 px-2 py-0.5 rounded-full">スコア: {score}</span>
-        </div>
-        <button 
-          onClick={() => setIsMuted(!isMuted)} 
-          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white/80 px-3 py-1.5 rounded-full shadow-sm hover:bg-white transition-colors flex items-center gap-1"
-        >
-          {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          <span className="text-[9px] font-black whitespace-nowrap">音を{isMuted ? 'だす' : 'けす'}</span>
-        </button>
-      </motion.div>
-
-      <div className="relative bg-[#8D6E63] rounded-[40px] shadow-2xl overflow-hidden border-[10px] border-[#A1887F]">
-        <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onTouchStart={handleMouseDown} onTouchMove={handleMouseMove} onTouchEnd={handleMouseUp} onTouchCancel={handleMouseUp} className="cursor-none touch-none" />
-
-        {gameState === 'PLAYING' && (
-          <div className="absolute top-3 left-3 right-3 pointer-events-none flex flex-col gap-2">
-            <div className="flex justify-between items-center">
-              <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-black flex items-center gap-1 text-[#FF9800]">
-                <Timer size={12} className={timeLeft < 10 ? 'text-red-500 animate-pulse' : ''} />
-                <span>あと {timeLeft}びょう</span>
-              </div>
-              <button 
-                onClick={() => setShowQuitConfirm(true)} 
-                className="pointer-events-auto bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-black text-[#F44336] hover:bg-red-50 active:scale-95 transition-all"
-              >
-                やめる
-              </button>
-              <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-black text-[#8BC34A]">
-                とった数: {harvestCount}
-              </div>
+    <main className="farm-app">
+      <div className="farm-layout">
+        <header className="farm-header">
+          <div className="brand-mark">
+            <Sprout size={25} />
+            <span>ちいさな はたけの だいぼうけん</span>
+          </div>
+          <h1>
+            おいもほり<span>！</span>
+          </h1>
+          <p className="brand-description">
+            ほって、ひっぱって、にっこり。
+            <br />
+            土のなかには、たからもの。
+          </p>
+          <div className="field-guide">
+            <span className="eyebrow">あそびかた</span>
+            <div>
+              <span className="guide-number">01</span>
+              <Shovel size={21} />
+              <p>
+                <strong>おいもの まわりを ほろう</strong>
+                <small>ゆびや マウスで 土を なぞってね。</small>
+              </p>
             </div>
-            <div role="progressbar" aria-label="おれそうゲージ" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tension)} className="w-full h-3 bg-black/20 rounded-full overflow-hidden border-2 border-white/50">
-              <motion.div className={`h-full ${tension > 70 ? 'bg-[#F44336]' : tension > 40 ? 'bg-[#FF9800]' : 'bg-[#8BC34A]'}`} animate={{ width: `${tension}%` }} />
+            <div>
+              <span className="guide-number">02</span>
+              <Hand size={21} />
+              <p>
+                <strong>おいもを ながおし</strong>
+                <small>「ひっぱれるよ！」が あいず。</small>
+              </p>
             </div>
-            <p role="status" className="self-center rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#5D4037]">
-              {tension > 70 ? 'あぶない！いったん はなそう！' : readyToPull ? 'ひっぱれるよ！おいもを おしつづけよう' : 'まずは おいもの まわりを ほろう！'}
+            <div>
+              <span className="guide-number">03</span>
+              <Leaf size={21} />
+              <p>
+                <strong>あぶなくなったら はなそう</strong>
+                <small>あせらず、やさしく。ポキッに ちゅうい！</small>
+              </p>
+            </div>
+            <p className="guide-note">
+              <Clock size={15} /> 60びょうで いくつ とれるかな？
             </p>
           </div>
-        )}
+          <span className="side-decoration" aria-hidden="true">
+            <SweetPotatoIcon size={54} color="#a65c7a" /> のんびり、でも
+            いそいで。
+          </span>
+        </header>
 
-        <AnimatePresence>
-          {showQuitConfirm && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-50">
-              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#F44336] max-w-[260px]">
-                <AlertTriangle size={48} className="text-[#F44336] mx-auto mb-4" />
-                <h2 className="text-xl font-black mb-2 text-[#F44336]">やめる？</h2>
-                <p className="text-xs mb-6 font-bold text-[#795548] leading-relaxed">
-                  いままでのスコアが<br/>
-                  きえちゃうけど いい？
+        <section className="game-column" aria-label="おいもほりゲーム">
+          <div className="game-toolbar">
+            <div className="field-stats">
+              <div>
+                <span>はたけ</span>
+                <strong>はたけ {level}</strong>
+              </div>
+              <div>
+                <span>スコア</span>
+                <strong>スコア: {score}</strong>
+              </div>
+              <div>
+                <span>しゅうかく</span>
+                <strong>
+                  {harvestCount}
+                  <small> こ</small>
+                </strong>
+              </div>
+            </div>
+            <button
+              className="sound-button"
+              onClick={() => setIsMuted(!isMuted)}
+              aria-pressed={isMuted}
+            >
+              {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              <span>音を{isMuted ? "だす" : "けす"}</span>
+            </button>
+          </div>
+
+          <div className={`game-board state-${gameState.toLowerCase()}`}>
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+              onTouchStart={handleMouseDown}
+              onTouchMove={handleMouseMove}
+              onTouchEnd={handleMouseUp}
+              onTouchCancel={handleMouseUp}
+              aria-label="ゆびやマウスで土をほる はたけ"
+            />
+
+            {gameState === "PLAYING" && (
+              <>
+                <div className="play-hud">
+                  <div className="hud-top">
+                    <span
+                      className={`timer-pill ${timeLeft < 10 ? "is-urgent" : ""}`}
+                    >
+                      <Timer size={17} />
+                      <span>
+                        あと <b>{timeLeft}</b>びょう
+                      </span>
+                    </span>
+                    <button
+                      className="pause-button"
+                      onClick={() => setShowQuitConfirm(true)}
+                    >
+                      やめる
+                    </button>
+                  </div>
+                  <div className="tension-label">
+                    <span>
+                      {tension > 70 ? "おれちゃう！" : "おれそうゲージ"}
+                    </span>
+                    <span>{tension > 70 ? "はなしてね" : "やさしくね"}</span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="おれそうゲージ"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(tension)}
+                    className="tension-track"
+                  >
+                    <div
+                      className={
+                        tension > 70 ? "danger" : tension > 40 ? "caution" : ""
+                      }
+                      style={{ width: `${tension}%` }}
+                    />
+                  </div>
+                </div>
+                <p
+                  role="status"
+                  className={`play-hint ${readyToPull ? "is-ready" : ""} ${tension > 70 ? "is-danger" : ""}`}
+                >
+                  {tension > 70
+                    ? "あぶない！いったん はなそう！"
+                    : readyToPull
+                      ? "ひっぱれるよ！おいもを おしつづけよう"
+                      : "まずは おいもの まわりを ほろう！"}
                 </p>
-                <div className="flex flex-col gap-3">
-                  <button 
+              </>
+            )}
+
+            <AnimatePresence>
+              {gameState === "START" && (
+                <motion.div
+                  key="start"
+                  className="board-screen welcome-screen"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <span className="season-tag">
+                    <Leaf size={13} /> ほりたての わくわく、みつけよう。
+                  </span>
+                  <PotatoGarden />
+                  <span className="eyebrow">きょうは、おいもほり日和。</span>
+                  <h2>おいもをほろう！</h2>
+                  <p>
+                    土のなかで まっているのは、
+                    <br />
+                    どんな おいもかな？
+                  </p>
+                  <button className="farm-button primary" onClick={startGame}>
+                    あそぶ！
+                    <ArrowRight size={20} />
+                  </button>
+                  <span className="welcome-caption">
+                    <Clock size={13} /> 60びょうの しゅうかくチャレンジ
+                  </span>
+                  <div className="mini-guide">
+                    <span>
+                      <Shovel size={16} /> ほる
+                    </span>
+                    <i>→</i>
+                    <span>
+                      <Hand size={16} /> ながおし
+                    </span>
+                    <i>→</i>
+                    <span>
+                      <Sprout size={16} /> しゅうかく
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+
+              {gameState === "SUCCESS" && (
+                <motion.div
+                  key="success"
+                  className="board-screen result-screen success-screen"
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                >
+                  <div className="celebration-rays" aria-hidden="true" />
+                  <span className="season-tag">
+                    <Star size={14} /> しゅうかく せいこう！
+                  </span>
+                  <motion.div
+                    className="harvest-potato"
+                    animate={{ rotate: [-7, 7, -7], y: [0, -8, 0] }}
+                    transition={{ repeat: Infinity, duration: 2 }}
+                  >
+                    <SweetPotatoIcon
+                      size={136}
+                      color={potatoRef.current.color}
+                    />
+                  </motion.div>
+                  <h2>
+                    {potatoRef.current.type === "KING"
+                      ? "すごすぎる！！"
+                      : "やったー！"}
+                  </h2>
+                  <p>
+                    {potatoRef.current.type === "KING"
+                      ? "おうごんの キングいもを ゲット！"
+                      : potatoRef.current.type === "LARGE"
+                        ? "おおきないもを ゲットしたよ！"
+                        : "おいもを ゲットしたよ！"}
+                  </p>
+                  <div className="harvest-receipt">
+                    <Sprout size={20} />
+                    <span>かごの おいも</span>
+                    <strong>
+                      {harvestCount}
+                      <small> こ</small>
+                    </strong>
+                  </div>
+                  <button
+                    className="farm-button primary"
+                    onClick={prepareUpgrades}
+                  >
+                    つぎへ！
+                    <ArrowRight size={19} />
+                  </button>
+                </motion.div>
+              )}
+
+              {gameState === "UPGRADE" && (
+                <motion.div
+                  key="upgrade"
+                  className="board-screen upgrade-screen"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                >
+                  <span className="season-tag">
+                    <Sprout size={14} /> つぎの はたけの じゅんび
+                  </span>
+                  <h2>どれを つよくする？</h2>
+                  <p>ひとつ えらんで、もっと じょうずに。</p>
+                  <div className="upgrade-list">
+                    {availableUpgrades.map((up, i) => (
+                      <motion.button
+                        initial={{ opacity: 0, x: 12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.08 }}
+                        key={up.id}
+                        className={`upgrade-option upgrade-${up.id}`}
+                        onClick={() => selectUpgrade(up)}
+                      >
+                        <span className="upgrade-icon">{up.icon}</span>
+                        <span>
+                          <strong>{up.name}</strong>
+                          <small>{up.description}</small>
+                        </span>
+                        <ArrowRight size={17} />
+                      </motion.button>
+                    ))}
+                  </div>
+                  <button
+                    className="text-button"
+                    onClick={() => setShowQuitConfirm(true)}
+                  >
+                    タイトルにもどる
+                  </button>
+                </motion.div>
+              )}
+
+              {gameState === "FAILED" && (
+                <motion.div
+                  key="failed"
+                  className="board-screen result-screen failed-screen"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                >
+                  <span className="result-emblem">
+                    <Leaf size={42} />
+                  </span>
+                  <span className="eyebrow">だいじょうぶ、もういちど。</span>
+                  <h2>ざんねん...</h2>
+                  <p>{message}</p>
+                  <p className="failure-tip">
+                    土や石を キレイにほってから、
+                    <br />
+                    やさしく ひっぱってみよう。
+                  </p>
+                  <button
+                    className="farm-button primary"
                     onClick={() => {
-                      setShowQuitConfirm(false);
-                      setGameState('START');
-                    }} 
-                    className="bg-[#F44336] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#D32F2F]"
+                      initLevel(level);
+                      setGameState("PLAYING");
+                    }}
                   >
-                    やめる（さいしょにもどる）
+                    おなじ はたけで もういちど！
                   </button>
-                  <button 
-                    onClick={() => setShowQuitConfirm(false)} 
-                    className="bg-[#8BC34A] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#388E3C]"
-                  >
-                    つづける！
+                </motion.div>
+              )}
+
+              {gameState === "GAMEOVER" && (
+                <motion.div
+                  key="gameover"
+                  className="board-screen result-screen gameover-screen"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                >
+                  <span className="result-emblem">
+                    <Trophy size={42} />
+                  </span>
+                  <span className="eyebrow">きょうの しゅうかく</span>
+                  <h2>おしまい！</h2>
+                  <div className="score-receipt">
+                    <span>あなたの かいきゅう</span>
+                    <strong className="rank-name" style={{ color: rank.color }}>
+                      {rank.name}
+                    </strong>
+                    <p>{rank.desc}</p>
+                    <div className="receipt-divider" />
+                    <span>スコア</span>
+                    <strong className="final-score">
+                      {score}
+                      <small>点</small>
+                    </strong>
+                    <span>おいも: {harvestCount}こ</span>
+                  </div>
+                  <button className="farm-button primary" onClick={startGame}>
+                    もういっかい！
+                    <ArrowRight size={19} />
                   </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
+                </motion.div>
+              )}
 
-          {gameState === 'START' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-[#FFEB3B]/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#FF9800]">
-                <div className="flex justify-center gap-2 mb-4">
-                  <motion.div animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 2, delay: 0 }}>
-                    <SweetPotatoIcon size={50} color="#E91E63" />
-                  </motion.div>
-                  <motion.div animate={{ rotate: [0, -10, 10, 0], y: [0, -8, 0] }} transition={{ repeat: Infinity, duration: 2.2, delay: 0.2 }}>
-                    <SweetPotatoIcon size={64} color="#9C27B0" />
-                  </motion.div>
-                  <motion.div animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 2.4, delay: 0.4 }}>
-                    <SweetPotatoIcon size={50} color="#FFD700" />
-                  </motion.div>
-                </div>
-                <h2 className="text-2xl font-black mb-2 text-[#FF5722]">おいもをほろう！</h2>
-                <p className="text-xs mb-6 font-bold text-[#795548] leading-relaxed">
-                  ゆびでつちをほって、<br/>
-                  「ひっぱれるよ！」が でたら<br/>
-                  おいもを おしつづけよう！<br/>
-                  あぶなくなったら はなしてね！
-                </p>
-                <button onClick={startGame} className="bg-[#FF9800] text-white px-8 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#E65100]">
-                  あそぶ！
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {gameState === 'SUCCESS' && (
-            <motion.div initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-              <motion.div animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 1 }}>
-                {potatoRef.current.type === 'KING' ? (
-                  <Star size={64} className="text-[#FFD600] mb-4 fill-[#FFF176]" />
-                ) : (
-                  <Trophy size={64} className="text-[#FFD600] mb-4 fill-[#FFF176]" />
-                )}
-              </motion.div>
-              <h2 className="text-3xl font-black mb-2 text-[#4CAF50]">
-                {potatoRef.current.type === 'KING' ? 'すごすぎる！！' : 'やったー！'}
-              </h2>
-              <p className="text-sm font-bold text-[#795548] mb-6">
-                {potatoRef.current.type === 'KING' ? (
-                  <span className="text-[#FF9800]">おうごんの キングいもを ゲット！</span>
-                ) : potatoRef.current.type === 'LARGE' ? (
-                  'おおきないもを ゲットしたよ！'
-                ) : (
-                  'おいもを ゲットしたよ！'
-                )}
-              </p>
-              <button onClick={prepareUpgrades} className="bg-[#8BC34A] text-white px-8 py-3 rounded-full font-black text-lg shadow-lg border-b-4 border-[#388E3C]">
-                つぎへ！
-              </button>
-            </motion.div>
-          )}
-
-          {gameState === 'UPGRADE' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 bg-[#E1F5FE] flex flex-col items-center justify-center p-4 text-center">
-              <h2 className="text-2xl font-black mb-6 text-[#0288D1]">どれを つよくする？</h2>
-              <div className="grid gap-3 w-full max-w-[240px]">
-                {availableUpgrades.map(up => (
-                  <button key={up.id} onClick={() => selectUpgrade(up)} className="bg-white p-3 rounded-3xl border-4 border-transparent hover:border-[#03A9F4] shadow-md flex items-center gap-3 text-left active:scale-95 transition-all">
-                    <div className="bg-[#03A9F4] text-white p-2 rounded-2xl">{up.icon}</div>
-                    <div>
-                      <div className="font-black text-xs text-[#01579B]">{up.name}</div>
-                      <div className="text-[9px] font-bold text-[#0288D1]">{up.description}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <button 
-                onClick={() => setShowQuitConfirm(true)} 
-                className="mt-8 text-[10px] font-bold text-[#0288D1] underline opacity-60 hover:opacity-100"
-              >
-                タイトルにもどる
-              </button>
-            </motion.div>
-          )}
-
-          {gameState === 'FAILED' && (
-            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center">
-              <AlertTriangle size={64} className="text-[#FF5252] mb-4" />
-              <h2 className="text-2xl font-black mb-2">ざんねん...</h2>
-              <p className="text-sm font-bold mb-2">{message}</p>
-              <p className="text-xs font-bold mb-8 opacity-90">土や石をキレイに、ほってから、おいもをひっぱろう！</p>
-              <button onClick={() => { initLevel(level); setGameState('PLAYING'); }} className="bg-white text-[#FF5252] px-8 py-3 rounded-full font-black text-lg shadow-xl">
-                おなじ はたけで もういちど！
-              </button>
-            </motion.div>
-          )}
-
-          {gameState === 'GAMEOVER' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 bg-[#FF9800] flex flex-col items-center justify-center p-6 text-white text-center">
-              <h2 className="text-4xl font-black mb-4">おしまい！</h2>
-              <div className="mb-6 bg-white/90 p-4 rounded-3xl shadow-xl border-2 border-white/50 text-[#5D4037]">
-                <div className="text-xs font-bold uppercase tracking-widest mb-1 opacity-60">あなたの かいきゅう</div>
-                <div className="text-3xl font-black mb-1 drop-shadow-sm" style={{ color: rank.color }}>{rank.name}</div>
-                <div className="text-[10px] font-bold mb-2 opacity-80">{rank.desc}</div>
-                <div className="h-px bg-[#5D4037]/10 w-full mb-2" />
-                <div className="text-xs font-bold uppercase tracking-widest mb-1 opacity-60">スコア</div>
-                <div className="text-5xl font-black text-[#FF9800] drop-shadow-sm">{score}点</div>
-              </div>
-              <p className="mb-8 font-bold">おいも: {harvestCount}こ</p>
-              <button onClick={startGame} className="bg-white text-[#FF9800] px-10 py-4 rounded-full font-black text-xl shadow-2xl border-b-4 border-gray-200">
-                もういっかい！
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              {showQuitConfirm && (
+                <motion.div
+                  key="quit"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="quit-title"
+                  className="quit-overlay"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <div className="quit-card">
+                    <span className="quit-icon">
+                      <AlertTriangle size={28} />
+                    </span>
+                    <h2 id="quit-title">やめる？</h2>
+                    <p>
+                      いままでの スコアが
+                      <br />
+                      きえちゃうけど いい？
+                    </p>
+                    <button
+                      className="farm-button primary"
+                      onClick={() => setShowQuitConfirm(false)}
+                    >
+                      つづける！
+                    </button>
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        setShowQuitConfirm(false);
+                        setGameState("START");
+                      }}
+                    >
+                      やめる（さいしょにもどる）
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          <footer className="game-footer">
+            <Sprout size={14} />
+            <span>ほって、ひっぱって。あぶなくなったら はなしてね。</span>
+          </footer>
+        </section>
       </div>
-
-      <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-[#795548] opacity-60">
-        <Info size={10} />
-        <span>ヒント: ほる → おいもを おしつづける → あぶなくなったら はなす！</span>
-      </div>
-
-      <style dangerouslySetInnerHTML={{ __html: `
-        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap');
-        body { 
-          font-family: 'M PLUS Rounded 1c', sans-serif;
-          background-color: #FFF9C4;
-        }
-      `}} />
-    </div>
+    </main>
   );
 }
