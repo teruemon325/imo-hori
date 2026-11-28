@@ -423,33 +423,6 @@ button:active {
 .is-urgent svg {
   animation: warning-pulse 0.7s ease-in-out infinite alternate;
 }
-.play-hint {
-  position: absolute;
-  bottom: 12px;
-  left: 10px;
-  right: 10px;
-  margin: 0;
-  padding: 10px 6px;
-  text-align: center;
-  pointer-events: none;
-  border-radius: 13px;
-  background: #fffaf1ed;
-  box-shadow: 0 3px 8px #452b2522;
-  color: #79624b;
-  font-size: 3cqw;
-  font-weight: 800;
-  border: 1px solid #f0e3c8;
-}
-.play-hint.is-ready {
-  background: #edf4df;
-  color: #546d3c;
-  border-color: #b8cf92;
-}
-.play-hint.is-danger {
-  background: #fff0db;
-  color: #a34b40;
-  border-color: #df9c79;
-}
 .game-footer {
   display: flex;
   align-items: center;
@@ -974,13 +947,6 @@ button:active {
     font-size: 7px;
     margin-top: 3px;
   }
-  .play-hint {
-    font-size: 9px;
-    padding: 7px;
-    bottom: 7px;
-    left: 7px;
-    right: 7px;
-  }
   .text-button {
     font-size: 10px;
   }
@@ -1020,4 +986,141 @@ button:active {
     font-size: 10px;
     margin: 0;
   }
+}
+
+/* Advice sits outside the field, so no stone or potato is hidden by its text. */
+.game-column {
+  position: relative;
+}
+.game-advice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 100px;
+  margin-top: 15px;
+  padding: 12px 14px;
+  border: 2px solid #c3a263;
+  border-left-width: 6px;
+  border-radius: 17px;
+  background: #fff6dc;
+  box-shadow: 0 4px 0 #d8c69c44;
+  color: #594326;
+}
+.advice-icon {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #ead29b;
+  color: #694b20;
+}
+.game-advice strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.45;
+}
+.game-advice p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  font-weight: 600;
+}
+.advice-ready {
+  background: #f0f7df;
+  border-color: #708f48;
+  color: #365425;
+}
+.advice-ready .advice-icon {
+  background: #d3e5b7;
+  color: #41652b;
+}
+.advice-rock {
+  background: #edf3f9;
+  border-color: #697f96;
+  color: #344c66;
+}
+.advice-rock .advice-icon {
+  background: #cddce9;
+  color: #39536e;
+}
+.advice-pull {
+  background: #f8edf3;
+  border-color: #aa7790;
+  color: #75435d;
+}
+.advice-pull .advice-icon {
+  background: #ebd1df;
+  color: #7c465e;
+}
+.advice-danger {
+  background: #fff0e5;
+  border-color: #b34d3c;
+  color: #942d21;
+  box-shadow: 0 4px 0 #b34d3c22;
+}
+.advice-danger .advice-icon {
+  background: #f5c4b3;
+  color: #9e3324;
+}
+@media (max-width: 760px) {
+  .game-column:has(.state-playing) {
+    max-width: min(360px, calc((100dvh - 285px) * 2 / 3));
+  }
+}
+@media (max-height: 660px) and (max-width: 760px) {
+  .game-column:has(.state-playing) {
+    max-width: min(340px, calc((100dvh - 240px) * 2 / 3));
+  }
+  .game-advice {
+    min-height: 100px;
+    padding: 9px 10px;
+    gap: 8px;
+    margin-top: 11px;
+  }
+  .advice-icon {
+    width: 30px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .advice-icon svg {
+    width: 22px;
+  }
+  .game-advice strong {
+    font-size: 14px;
+  }
+  .game-advice p {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-column:has(.state-playing) {
+    max-width: calc((100dvh - 96px) * 2 / 3);
+  }
+  .game-advice {
+    position: absolute;
+    right: calc(100% + 40px);
+    bottom: 0;
+    width: 240px;
+    min-height: 100px;
+    padding: 11px;
+    gap: 9px;
+  }
+  .game-advice strong {
+    font-size: 15px;
+  }
+  .game-advice p {
+    font-size: 11px;
+  }
+  .advice-icon {
+    width: 32px;
+    height: 36px;
+  }
+}
+
+.game-column:has(.state-playing) .game-footer {
+  display: none;
 }

@@ -7,6 +7,8 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { PotatoGarden } from "./PotatoGarden";
 import { HarvestPotato } from "./HarvestPotato";
+import { GameAdvice } from "./GameAdvice";
+import { drawRock } from "./drawRock";
 import {
   DIRT_GRID_SIZE,
   canGrabPotato,
@@ -226,6 +228,9 @@ export default function App() {
   const pullingRef = useRef(false);
   const tensionRef = useRef(0);
   const [readyToPull, setReadyToPull] = useState(false);
+  const [activeAction, setActiveAction] = useState<"dig" | "rock" | "pull">(
+    "dig",
+  );
   const [message, setMessage] = useState("");
   const [timeLeft, setTimeLeft] = useState(60);
   const timeLeftRef = useRef(timeLeft);
@@ -391,6 +396,7 @@ export default function App() {
     tensionRef.current = 0;
     setTension(0);
     setReadyToPull(false);
+    setActiveAction("dig");
     pullingRef.current = false;
     mousePosRef.current.isDown = false;
   }, []);
@@ -684,16 +690,13 @@ export default function App() {
           const val = grid[r][c];
           const rock = rocksRef.current.find((rk) => rk.r === r && rk.c === c);
           if (rock && rock.health > 0) {
-            ctx.fillStyle = `rgba(139, 139, 119, ${rock.health / 3})`;
-            ctx.beginPath();
-            ctx.roundRect(
+            drawRock(
+              ctx,
               c * DIRT_GRID_SIZE,
               r * DIRT_GRID_SIZE,
               DIRT_GRID_SIZE,
-              DIRT_GRID_SIZE,
-              4,
+              rock.health,
             );
-            ctx.fill();
           } else if (val > 0) {
             const depthFactor = r / grid.length;
             ctx.fillStyle = `rgba(${Math.floor(lerp(165, 110, depthFactor))}, ${Math.floor(lerp(116, 73, depthFactor))}, ${Math.floor(lerp(77, 55, depthFactor))}, ${val})`;
@@ -757,6 +760,27 @@ export default function App() {
       const steps = advance(now);
       for (let i = 0; i < steps && playing; i++) playing = step();
       setTension(tensionRef.current);
+      const pointer = mousePosRef.current;
+      const row = Math.floor(pointer.y / DIRT_GRID_SIZE);
+      const col = Math.floor(pointer.x / DIRT_GRID_SIZE);
+      const touchingRock =
+        pointer.isDown &&
+        rocksRef.current.some(
+          (rock) =>
+            rock.health > 0 &&
+            rocksRef.current.find(
+              (other) => other.r === rock.r && other.c === rock.c,
+            ) === rock &&
+            Math.abs(rock.r - row) <= Math.floor(digRadius) &&
+            Math.abs(rock.c - col) <= Math.floor(digRadius),
+        );
+      setActiveAction(
+        pullingRef.current && pointer.isDown
+          ? "pull"
+          : touchingRock
+            ? "rock"
+            : "dig",
+      );
       setReadyToPull(
         isReadyToPull(potatoRef.current, dirtRef.current, rocksRef.current),
       );
@@ -1043,16 +1067,6 @@ export default function App() {
                     />
                   </div>
                 </div>
-                <p
-                  role="status"
-                  className={`play-hint ${readyToPull ? "is-ready" : ""} ${tension > 70 ? "is-danger" : ""}`}
-                >
-                  {tension > 70
-                    ? "あぶない！いったん はなそう！"
-                    : readyToPull
-                      ? "ひっぱれるよ！おいもを おしつづけよう"
-                      : "まずは おいもの まわりを ほろう！"}
-                </p>
               </>
             )}
 
@@ -1291,6 +1305,14 @@ export default function App() {
               )}
             </AnimatePresence>
           </div>
+          {gameState === "PLAYING" && (
+            <GameAdvice
+              tension={tension}
+              ready={readyToPull}
+              action={activeAction}
+              paused={showQuitConfirm}
+            />
+          )}
           <footer className="game-footer">
             <Sprout size={14} />
             <span>ほって、ひっぱって。あぶなくなったら はなしてね。</span>
