@@ -316,15 +316,6 @@ export default function App() {
   const mousePosRef = useRef({ x: 0, y: 0, isDown: false });
   const particlesRef = useRef<Particle[]>([]);
 
-  useEffect(() => {
-    const preventDefault = (e: TouchEvent) => {
-      if (e.touches.length > 1) return; // Allow pinch-zoom if needed, but usually not for games
-      e.preventDefault();
-    };
-    document.addEventListener("touchmove", preventDefault, { passive: false });
-    return () => document.removeEventListener("touchmove", preventDefault);
-  }, []);
-
   const initLevel = useCallback((currentLevel: number) => {
     const rows = Math.ceil(CANVAS_HEIGHT / DIRT_GRID_SIZE);
     const cols = Math.ceil(CANVAS_WIDTH / DIRT_GRID_SIZE);
@@ -986,14 +977,14 @@ export default function App() {
             <div className="field-stats">
               <div>
                 <span>はたけ</span>
-                <strong>はたけ {level}</strong>
+                <strong aria-label={`はたけ ${level}`}>{level}</strong>
               </div>
               <div>
                 <span>スコア</span>
-                <strong>スコア: {score}</strong>
+                <strong aria-label={`スコア: ${score}`}>{score}</strong>
               </div>
               <div>
-                <span>しゅうかく</span>
+                <span>おいも</span>
                 <strong>
                   {harvestCount}
                   <small> こ</small>
@@ -1245,9 +1236,7 @@ export default function App() {
                   <h2>おしまい！</h2>
                   <div className="score-receipt">
                     <span>あなたの かいきゅう</span>
-                    <strong className="rank-name" style={{ color: rank.color }}>
-                      {rank.name}
-                    </strong>
+                    <strong className="rank-name">{rank.name}</strong>
                     <p>{rank.desc}</p>
                     <div className="receipt-divider" />
                     <span>スコア</span>

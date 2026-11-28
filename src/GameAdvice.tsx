@@ -37,7 +37,7 @@ export function GameAdvice({
               mode: "rock",
               Icon: Mountain,
               title: "石を こわそう！",
-              detail: "そのまま 長押し！ ヒビを ひろげて こわそう。",
+              detail: "そのまま長押し！\nヒビをひろげてこわそう。",
             }
           : ready
             ? {
@@ -50,7 +50,7 @@ export function GameAdvice({
                 mode: "dig",
                 Icon: Shovel,
                 title: "まずは 土を ほろう！",
-                detail: "土は なぞって、灰色の石は 長押し！",
+                detail: "土をなぞろう。\n石は長押しでこわせるよ。",
               };
   const { Icon } = advice;
 
