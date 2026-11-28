@@ -314,7 +314,7 @@ button:focus-visible {
   z-index: 2;
   left: 6px;
   right: 6px;
-  bottom: calc(100% - 26.666667% + 4px);
+  bottom: calc(100% - 26.666667% + 12px);
   width: auto;
   min-height: 36px;
   padding: 4px 6px;
@@ -369,5 +369,11 @@ button:focus-visible {
     grid-row: 1;
     width: min(100%, calc((100dvh - 24px) * 2 / 3));
     min-width: 244px;
+  }
+}
+
+@container (max-width: 260px) {
+  .pop-board .game-advice {
+    bottom: calc(100% - 26.666667% + 6px);
   }
 }
