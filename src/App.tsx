@@ -6,6 +6,9 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { HarvestPotato } from "./HarvestPotato";
+import { PotatoPatch } from "./PotatoPatch";
+import { drawPotato, preloadPotatoSprites } from "./drawPotato";
+import type { PotatoType } from "./potatoArtwork";
 import { GameAdvice } from "./GameAdvice";
 import { drawRock } from "./drawRock";
 import {
@@ -137,8 +140,7 @@ interface Potato {
   y: number;
   width: number;
   height: number;
-  type: "NORMAL" | "LARGE" | "KING";
-  color: string;
+  type: PotatoType;
 }
 
 interface Rock {
@@ -166,57 +168,11 @@ interface Upgrade {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const SweetPotatoIcon = ({
-  size = 48,
-  className = "",
-  color = "#a65c7a",
-}: {
-  size?: number;
-  className?: string;
-  color?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 100 100"
-    className={className}
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <path
-      d="M5,50 C15,30 35,25 50,25 C65,25 85,30 95,50 C85,70 65,75 50,75 C35,75 15,70 5,50 Z"
-      fill={color}
-      stroke="#754353"
-      strokeWidth="3"
-    />
-    <circle cx="40" cy="45" r="3" fill="white" />
-    <circle cx="40" cy="45" r="1.5" fill="black" />
-    <circle cx="60" cy="45" r="3" fill="white" />
-    <circle cx="60" cy="45" r="1.5" fill="black" />
-    <path
-      d="M45,55 Q50,62 55,55"
-      stroke="white"
-      strokeWidth="2"
-      fill="none"
-      strokeLinecap="round"
-    />
-    <ellipse
-      cx="30"
-      cy="35"
-      rx="10"
-      ry="3"
-      fill="white"
-      fillOpacity="0.2"
-      transform="rotate(-10 30 35)"
-    />
-    <circle cx="20" cy="55" r="1" fill="#754353" opacity="0.3" />
-    <circle cx="80" cy="45" r="1" fill="#754353" opacity="0.3" />
-    <circle cx="50" cy="65" r="1" fill="#754353" opacity="0.3" />
-  </svg>
-);
-
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    preloadPotatoSprites();
+  }, []);
   const [gameState, setGameState] = useState<GameState>("START");
   const [score, setScore] = useState(0);
   const [tension, setTension] = useState(0);
@@ -306,7 +262,6 @@ export default function App() {
     width: 60,
     height: 120,
     type: "NORMAL",
-    color: "#A0522D",
   });
   const mousePosRef = useRef({ x: 0, y: 0, isDown: false });
   const particlesRef = useRef<Particle[]>([]);
@@ -345,17 +300,14 @@ export default function App() {
     }
 
     let w = 60,
-      h = 120,
-      color = "#E91E63"; // Normal: Pinkish-purple
+      h = 120;
     if (type === "LARGE") {
       w = 80;
       h = 150;
-      color = "#9C27B0"; // Large: Deep purple
     }
     if (type === "KING") {
       w = 100;
       h = 180;
-      color = "#FFD700"; // King: Golden!
     }
 
     const padding = 40;
@@ -365,7 +317,6 @@ export default function App() {
       width: w,
       height: h,
       type,
-      color,
     };
 
     const rocks: Rock[] = [];
@@ -540,62 +491,7 @@ export default function App() {
       ctx.arc(CANVAS_WIDTH - 50, 50, 20, 0, Math.PI * 2);
       ctx.fill();
 
-      // Potato
-      const potato = potatoRef.current;
-      ctx.save();
-      ctx.translate(potato.x, potato.y);
-      if (tension > 50)
-        ctx.translate(
-          (Math.random() - 0.5) * (tension / 6),
-          (Math.random() - 0.5) * (tension / 6),
-        );
-
-      // Potato Body
-      ctx.fillStyle = "#5D2906";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, potato.width / 2, potato.height / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = potato.color;
-      ctx.beginPath();
-      ctx.ellipse(
-        0,
-        0,
-        potato.width / 2 - 4,
-        potato.height / 2 - 4,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-
-      // Cute Face
-      ctx.fillStyle = "white";
-      ctx.beginPath();
-      ctx.arc(-10, -10, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(10, -10, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "black";
-      ctx.beginPath();
-      ctx.arc(-10, -10, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(10, -10, 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Mouth
-      ctx.strokeStyle = "black";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      if (tension > 60) {
-        ctx.arc(0, 15, 8, Math.PI, 0); // Sad/Worried
-      } else {
-        ctx.arc(0, 5, 8, 0, Math.PI); // Happy
-      }
-      ctx.stroke();
-
-      ctx.restore();
+      drawPotato(ctx, potatoRef.current, tension);
 
       // Dirt & Rocks
       const grid = dirtRef.current;
@@ -980,26 +876,7 @@ export default function App() {
               className="absolute inset-0 bg-[#FFEB3B]/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center"
             >
               <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#FF9800]">
-                <div className="flex justify-center gap-2 mb-4">
-                  <motion.div
-                    animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }}
-                    transition={{ repeat: Infinity, duration: 2, delay: 0 }}
-                  >
-                    <SweetPotatoIcon size={50} color="#E91E63" />
-                  </motion.div>
-                  <motion.div
-                    animate={{ rotate: [0, -10, 10, 0], y: [0, -8, 0] }}
-                    transition={{ repeat: Infinity, duration: 2.2, delay: 0.2 }}
-                  >
-                    <SweetPotatoIcon size={64} color="#9C27B0" />
-                  </motion.div>
-                  <motion.div
-                    animate={{ rotate: [0, 10, -10, 0], y: [0, -5, 0] }}
-                    transition={{ repeat: Infinity, duration: 2.4, delay: 0.4 }}
-                  >
-                    <SweetPotatoIcon size={50} color="#FFD700" />
-                  </motion.div>
-                </div>
+                <PotatoPatch />
                 <h2 className="text-2xl font-black mb-2 text-[#FF5722]">
                   おいもをほろう！
                 </h2>

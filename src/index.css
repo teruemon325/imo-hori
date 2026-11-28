@@ -165,7 +165,7 @@ button:focus-visible {
   max-width: 60%;
   margin-bottom: 12px;
 }
-.harvest-potato svg {
+.harvest-potato img {
   display: block;
   width: 100%;
   height: auto;
@@ -376,4 +376,12 @@ button:focus-visible {
   .pop-board .game-advice {
     bottom: calc(100% - 26.666667% + 6px);
   }
+}
+
+.potato-patch {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 12px;
 }
