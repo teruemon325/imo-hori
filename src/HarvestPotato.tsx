@@ -9,8 +9,8 @@ export function HarvestPotato({ type }: { type: PotatoType }) {
       draggable={false}
       alt={
         type === "KING"
-          ? "最初のデザインの、金色のキングいも"
-          : "最初のデザインの、にっこり笑うおいも"
+          ? "単色でふっくらした、金色のキングいも"
+          : "単色でふっくらした、白い目のにこにこおいも"
       }
     />
   );
