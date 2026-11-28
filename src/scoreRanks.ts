@@ -20,15 +20,21 @@ export const SCORE_RANKS = [
   },
   {
     minScore: 8000,
-    name: "いもほりキング",
+    name: "いもほり名人",
     color: "#9C27B0",
-    desc: "あなたこそがおいもの王様！",
+    desc: "すばらしい！名人の腕前！",
+  },
+  {
+    minScore: 9000,
+    name: "いもほり仙人",
+    color: "#EF6C00",
+    desc: "おいもを知りつくした仙人！",
   },
   {
     minScore: 10000,
-    name: "伝説のいもほり神",
+    name: "いもほり神",
     color: "#FFB300",
-    desc: "誰も追いつけない伝説の存在！",
+    desc: "あなたこそが、いもほりの神！",
   },
 ] as const;
 
