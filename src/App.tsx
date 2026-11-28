@@ -13,6 +13,8 @@ import { GameAdvice } from "./GameAdvice";
 import { drawRock } from "./drawRock";
 import {
   DIRT_GRID_SIZE,
+  DIG_RADIUS_INCREMENT,
+  getDigCoverage,
   canGrabPotato,
   createStepClock,
   getStuckness,
@@ -377,9 +379,11 @@ export default function App() {
         const r = Math.floor(my / DIRT_GRID_SIZE);
         const c = Math.floor(mx / DIRT_GRID_SIZE);
 
-        const rLimit = Math.floor(digRadius);
+        const rLimit = Math.ceil(digRadius);
         for (let dr = -rLimit; dr <= rLimit; dr++) {
           for (let dc = -rLimit; dc <= rLimit; dc++) {
+            const coverage = getDigCoverage(dr, dc, digRadius);
+            if (coverage === 0) continue;
             const nr = r + dr;
             const nc = c + dc;
             if (dirtRef.current[nr]?.[nc] !== undefined) {
@@ -387,12 +391,12 @@ export default function App() {
                 (rk) => rk.r === nr && rk.c === nc,
               );
               if (rock && rock.health > 0) {
-                rock.health -= 0.08;
+                rock.health = Math.max(0, rock.health - 0.08 * coverage);
                 if (Math.random() > 0.7) soundManager.playSE("dig");
               } else if (dirtRef.current[nr][nc] > 0) {
                 dirtRef.current[nr][nc] = Math.max(
                   0,
-                  dirtRef.current[nr][nc] - 0.25,
+                  dirtRef.current[nr][nc] - 0.25 * coverage,
                 );
                 if (Math.random() > 0.7) soundManager.playSE("dig");
                 if (Math.random() > 0.6) {
@@ -561,8 +565,7 @@ export default function App() {
             rocksRef.current.find(
               (other) => other.r === rock.r && other.c === rock.c,
             ) === rock &&
-            Math.abs(rock.r - row) <= Math.floor(digRadius) &&
-            Math.abs(rock.c - col) <= Math.floor(digRadius),
+            getDigCoverage(rock.r - row, rock.c - col, digRadius) > 0,
         );
       setActiveAction(
         pullingRef.current && pointer.isDown
@@ -639,9 +642,9 @@ export default function App() {
       {
         id: "radius",
         name: "ひろくほる",
-        description: "もっとたくさんほれるよ！",
+        description: "すこしひろくほれるよ！",
         icon: <Shovel />,
-        effect: () => setDigRadius((prev) => prev + 1),
+        effect: () => setDigRadius((prev) => prev + DIG_RADIUS_INCREMENT),
       },
       {
         id: "tension",
