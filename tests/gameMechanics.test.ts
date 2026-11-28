@@ -71,19 +71,19 @@ test('the first small upgrade affects outer soil gradually without weakening the
   const radius = 1 + DIG_RADIUS_INCREMENT;
   assert.equal(getDigCoverage(0, 0, radius), 1);
   assert.equal(getDigCoverage(1, 1, radius), 1);
-  assert.equal(getDigCoverage(2, 0, radius), 0.25);
-  assert.equal(getDigCoverage(2, 2, radius), 0.0625);
+  assert.equal(getDigCoverage(2, 0, radius), 0.5);
+  assert.equal(getDigCoverage(2, 2, radius), 0.25);
   assert.equal(getDigCoverage(3, 0, radius), 0);
 });
 
-test('each upgrade increases effective digging area and four equal the old single upgrade', () => {
+test('each upgrade increases effective digging area and two equal the old single upgrade', () => {
   const areas = [];
-  for (let upgrades = 0; upgrades <= 4; upgrades++) {
+  for (let upgrades = 0; upgrades <= 2; upgrades++) {
     let area = 0;
     for (let row = -3; row <= 3; row++) {
       for (let col = -3; col <= 3; col++) area += getDigCoverage(row, col, 1 + upgrades * DIG_RADIUS_INCREMENT);
     }
     areas.push(area);
   }
-  assert.deepEqual(areas, [9, 12.25, 16, 20.25, 25]);
+  assert.deepEqual(areas, [9, 16, 25]);
 });
