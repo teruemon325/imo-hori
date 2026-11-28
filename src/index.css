@@ -473,8 +473,8 @@ button:active {
   z-index: 1;
 }
 .harvest-potato svg {
-  width: 40cqw;
-  height: 36cqw;
+  width: 48cqw;
+  height: 42cqw;
   filter: drop-shadow(0 8px 0 #8b5e6c13);
 }
 .success-screen {

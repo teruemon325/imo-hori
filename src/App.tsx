@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { PotatoGarden } from "./PotatoGarden";
+import { HarvestPotato } from "./HarvestPotato";
 import {
   DIRT_GRID_SIZE,
   canGrabPotato,
@@ -1114,10 +1115,7 @@ export default function App() {
                     animate={{ rotate: [-7, 7, -7], y: [0, -8, 0] }}
                     transition={{ repeat: Infinity, duration: 2 }}
                   >
-                    <SweetPotatoIcon
-                      size={136}
-                      color={potatoRef.current.color}
-                    />
+                    <HarvestPotato type={potatoRef.current.type} />
                   </motion.div>
                   <h2>
                     {potatoRef.current.type === "KING"
