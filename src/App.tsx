@@ -10,6 +10,7 @@ import { PotatoPatch } from "./PotatoPatch";
 import { ScoreRankGuide } from "./ScoreRankGuide";
 import { GameDialog } from "./GameDialog";
 import { getScoreRank } from "./scoreRanks";
+import { loadBestScore, saveBestScore } from "./scoreStorage";
 import { drawPotato } from "./drawPotato";
 import type { PotatoType } from "./potatoArtwork";
 import { GameAdvice } from "./GameAdvice";
@@ -177,6 +178,9 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [gameState, setGameState] = useState<GameState>("START");
   const [score, setScore] = useState(0);
+  const [bestScore, setBestScore] = useState<number | null>(loadBestScore);
+  const bestScoreRef = useRef(bestScore);
+  const [scoreSaved, setScoreSaved] = useState(true);
   const [tension, setTension] = useState(0);
   const pullingRef = useRef(false);
   const tensionRef = useRef(0);
@@ -251,6 +255,14 @@ export default function App() {
       soundManager.playSE("gameover");
     }
   }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== "GAMEOVER") return;
+    const result = saveBestScore(score, bestScoreRef.current);
+    bestScoreRef.current = result.bestScore;
+    setBestScore(result.bestScore);
+    setScoreSaved(result.saved);
+  }, [gameState, score]);
   const [tensionResistance, setTensionResistance] = useState(1);
   const [pullPower, setPullPower] = useState(4);
   const [availableUpgrades, setAvailableUpgrades] = useState<Upgrade[]>([]);
@@ -679,6 +691,7 @@ export default function App() {
     setHasTimeUpgraded(false);
     setShowQuitConfirm(false);
     resumeGame();
+    setScoreSaved(true);
     initLevel(1);
     setGameState("PLAYING");
   };
@@ -754,6 +767,18 @@ export default function App() {
             スコア: {score}
           </span>
         </div>
+        {gameState === "START" && (
+          <p className="home-record">
+            ベスト：{bestScore === null ? (
+              "まだ記録がないよ"
+            ) : (
+              <>
+                <b>{bestScore.toLocaleString("ja-JP")}点</b>
+                {" · "}{getScoreRank(bestScore).name}
+              </>
+            )}
+          </p>
+        )}
         <button
           onClick={() => setIsMuted(!isMuted)}
           className="pop-sound"
@@ -766,7 +791,7 @@ export default function App() {
         </button>
       </motion.div>
 
-      {gameState !== "PLAYING" && (
+      {gameState !== "PLAYING" && gameState !== "START" && (
         <p className="pop-hint">土をほる → おいもを長押し！</p>
       )}
 
@@ -1015,7 +1040,7 @@ export default function App() {
               className="absolute inset-0 bg-[#FF9800] flex flex-col items-center justify-center p-6 text-white text-center"
             >
               <h2 className="text-4xl font-black mb-4">おしまい！</h2>
-              <div className="mb-6 bg-white/90 p-4 rounded-3xl shadow-xl border-2 border-white/50 text-[#5D4037]">
+              <div className="result-card mb-6 bg-white/90 p-4 rounded-3xl shadow-xl border-2 border-white/50 text-[#5D4037]">
                 <div className="text-sm font-bold uppercase tracking-widest mb-1 opacity-60">
                   あなたの かいきゅう
                 </div>
@@ -1035,6 +1060,10 @@ export default function App() {
                 <div className="text-5xl font-black text-[#FF9800] drop-shadow-sm">
                   {score}点
                 </div>
+                <p className="result-record" aria-live="polite">
+                  ベスト：{(bestScore ?? score).toLocaleString("ja-JP")}点
+                  {!scoreSaved && <small>この端末に保存できませんでした</small>}
+                </p>
               </div>
               <p className="mb-8 font-bold">おいも: {harvestCount}こ</p>
               <button
