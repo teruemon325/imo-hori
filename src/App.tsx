@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { HarvestPotato } from "./HarvestPotato";
 import { PotatoPatch } from "./PotatoPatch";
 import { ScoreRankGuide } from "./ScoreRankGuide";
+import { GameDialog } from "./GameDialog";
 import { getScoreRank } from "./scoreRanks";
 import { drawPotato } from "./drawPotato";
 import type { PotatoType } from "./potatoArtwork";
@@ -193,6 +194,9 @@ export default function App() {
   // Upgrades state
   const [digRadius, setDigRadius] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+  const [isAutoPaused, setIsAutoPaused] = useState(false);
+  const autoPausedRef = useRef(false);
+  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
   const bgmIntervalRef = useRef<number | null>(null);
 
   const playBGM = useCallback(() => {
@@ -231,7 +235,7 @@ export default function App() {
 
   useEffect(() => {
     if (
-      gameState === "PLAYING" ||
+      (gameState === "PLAYING" && !isAutoPaused && !showQuitConfirm) ||
       gameState === "START" ||
       gameState === "UPGRADE"
     ) {
@@ -240,7 +244,7 @@ export default function App() {
       stopBGM();
     }
     return () => stopBGM();
-  }, [gameState, playBGM, stopBGM]);
+  }, [gameState, isAutoPaused, showQuitConfirm, playBGM, stopBGM]);
 
   useEffect(() => {
     if (gameState === "GAMEOVER") {
@@ -252,7 +256,6 @@ export default function App() {
   const [availableUpgrades, setAvailableUpgrades] = useState<Upgrade[]>([]);
 
   const [hasTimeUpgraded, setHasTimeUpgraded] = useState(false);
-  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
 
   // Game state refs
   const dirtRef = useRef<number[][]>([]);
@@ -266,6 +269,37 @@ export default function App() {
   });
   const mousePosRef = useRef({ x: 0, y: 0, isDown: false });
   const particlesRef = useRef<Particle[]>([]);
+
+  useEffect(() => {
+    if (gameState !== "PLAYING") return;
+    const pause = () => {
+      mousePosRef.current.isDown = false;
+      pullingRef.current = false;
+      if (!showQuitConfirm) {
+        autoPausedRef.current = true;
+        setIsAutoPaused(true);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) pause();
+    };
+    window.addEventListener("blur", pause);
+    window.addEventListener("pagehide", pause);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    onVisibilityChange();
+    return () => {
+      window.removeEventListener("blur", pause);
+      window.removeEventListener("pagehide", pause);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [gameState, showQuitConfirm]);
+
+  const resumeGame = () => {
+    mousePosRef.current.isDown = false;
+    pullingRef.current = false;
+    autoPausedRef.current = false;
+    setIsAutoPaused(false);
+  };
 
   const initLevel = useCallback((currentLevel: number) => {
     const rows = Math.ceil(CANVAS_HEIGHT / DIRT_GRID_SIZE);
@@ -340,8 +374,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (gameState !== "PLAYING" || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm || isAutoPaused) return;
     const timer = setInterval(() => {
+      if (autoPausedRef.current || document.hidden) return;
       setTimeLeft((prev) => {
         if (prev <= 1) {
           setGameState("GAMEOVER");
@@ -351,19 +386,19 @@ export default function App() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [gameState, showQuitConfirm]);
+  }, [gameState, showQuitConfirm, isAutoPaused]);
 
   // Discard held input whenever a dialog or result interrupts play.
   useEffect(() => {
-    if (showQuitConfirm || gameState !== "PLAYING") {
+    if (showQuitConfirm || isAutoPaused || gameState !== "PLAYING") {
       mousePosRef.current.isDown = false;
       pullingRef.current = false;
     }
-  }, [gameState, showQuitConfirm]);
+  }, [gameState, showQuitConfirm, isAutoPaused]);
 
   // Game Loop
   useEffect(() => {
-    if (gameState !== "PLAYING" || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm || isAutoPaused) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -552,6 +587,7 @@ export default function App() {
 
     const advance = createStepClock(performance.now());
     const update = (now: number) => {
+      if (autoPausedRef.current || document.hidden) return;
       let playing = true;
       const steps = advance(now);
       for (let i = 0; i < steps && playing; i++) playing = step();
@@ -585,10 +621,17 @@ export default function App() {
     draw();
     animationFrameId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [gameState, showQuitConfirm, digRadius, tensionResistance, pullPower]);
+  }, [
+    gameState,
+    showQuitConfirm,
+    isAutoPaused,
+    digRadius,
+    tensionResistance,
+    pullPower,
+  ]);
 
   const handleMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
-    if (gameState !== "PLAYING" || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm || autoPausedRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -608,7 +651,7 @@ export default function App() {
   };
 
   const handleMouseMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (gameState !== "PLAYING" || showQuitConfirm) return;
+    if (gameState !== "PLAYING" || showQuitConfirm || autoPausedRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -635,6 +678,7 @@ export default function App() {
     setPullPower(4);
     setHasTimeUpgraded(false);
     setShowQuitConfirm(false);
+    resumeGame();
     initLevel(1);
     setGameState("PLAYING");
   };
@@ -757,7 +801,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setShowQuitConfirm(true)}
-                className="pointer-events-auto bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black text-[#F44336] hover:bg-red-50 active:scale-95 transition-all"
+                className="pointer-events-auto bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black text-[#B71C1C] hover:bg-red-50 active:scale-95 transition-all"
               >
                 やめる
               </button>
@@ -786,58 +830,51 @@ export default function App() {
             tension={tension}
             ready={readyToPull}
             action={activeAction}
-            paused={showQuitConfirm}
+            paused={showQuitConfirm || isAutoPaused}
           />
         )}
 
-        <AnimatePresence>
-          {showQuitConfirm && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="quit-title"
-              className="pop-quit absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-50"
-            >
-              <div className="bg-white p-6 rounded-[40px] shadow-2xl border-4 border-[#F44336] max-w-[260px]">
-                <AlertTriangle
-                  size={48}
-                  className="text-[#F44336] mx-auto mb-4"
-                />
-                <h2
-                  id="quit-title"
-                  className="text-xl font-black mb-2 text-[#F44336]"
-                >
-                  やめる？
-                </h2>
-                <p className="text-sm mb-6 font-bold text-[#795548] leading-relaxed">
-                  いままでのスコアが
-                  <br />
-                  きえちゃうけど いい？
-                </p>
-                <div className="flex flex-col gap-3">
-                  <button
-                    onClick={() => {
-                      setShowQuitConfirm(false);
-                      setGameState("START");
-                    }}
-                    className="bg-[#F44336] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#D32F2F]"
-                  >
-                    やめる
-                  </button>
-                  <button
-                    onClick={() => setShowQuitConfirm(false)}
-                    className="bg-[#8BC34A] text-white px-6 py-2 rounded-full font-black text-sm shadow-md hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#388E3C]"
-                  >
-                    つづける！
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
+        {showQuitConfirm && (
+          <GameDialog title="やめる？" onDismiss={() => setShowQuitConfirm(false)}>
+            <p>
+              いままでのスコアが
+              <br />
+              きえちゃうけど いい？
+            </p>
+            <div className="game-dialog-actions">
+              <button
+                onClick={() => {
+                  setShowQuitConfirm(false);
+                  resumeGame();
+                  setGameState("START");
+                }}
+                className="dialog-quit"
+              >
+                やめる
+              </button>
+              <button data-resume onClick={() => setShowQuitConfirm(false)}>
+                つづける！
+              </button>
+            </div>
+          </GameDialog>
+        )}
 
+        {isAutoPaused && !showQuitConfirm && gameState === "PLAYING" && (
+          <GameDialog title="ひとやすみ中" onDismiss={resumeGame}>
+            <p>
+              じかんを とめているよ。
+              <br />
+              つづきから あそぼう！
+            </p>
+            <div className="game-dialog-actions">
+              <button data-resume onClick={resumeGame}>
+                つづける！
+              </button>
+            </div>
+          </GameDialog>
+        )}
+
+        <AnimatePresence>
           {gameState === "START" && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -861,7 +898,7 @@ export default function App() {
                 </p>
                 <button
                   onClick={startGame}
-                  className="bg-[#FF9800] text-white px-8 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#E65100]"
+                  className="bg-[#FF9800] text-[#482908] px-8 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#E65100]"
                 >
                   あそぶ！
                 </button>
@@ -901,7 +938,7 @@ export default function App() {
               </p>
               <button
                 onClick={prepareUpgrades}
-                className="bg-[#8BC34A] text-white px-8 py-3 rounded-full font-black text-lg shadow-lg border-b-4 border-[#388E3C]"
+                className="bg-[#8BC34A] text-[#482908] px-8 py-3 rounded-full font-black text-lg shadow-lg border-b-4 border-[#388E3C]"
               >
                 つぎへ！
               </button>
@@ -931,7 +968,7 @@ export default function App() {
                       <div className="font-black text-sm text-[#01579B]">
                         {up.name}
                       </div>
-                      <div className="text-sm font-bold text-[#0288D1]">
+                      <div className="text-sm font-bold text-[#01579B]">
                         {up.description}
                       </div>
                     </div>
@@ -940,7 +977,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setShowQuitConfirm(true)}
-                className="mt-8 text-sm font-bold text-[#0288D1] underline opacity-60 hover:opacity-100"
+                className="mt-8 text-sm font-bold text-[#01579B] underline"
               >
                 タイトルにもどる
               </button>
@@ -964,7 +1001,7 @@ export default function App() {
                   initLevel(level);
                   setGameState("PLAYING");
                 }}
-                className="bg-white text-[#FF5252] px-8 py-3 rounded-full font-black text-lg shadow-xl"
+                className="bg-white text-[#B71C1C] px-8 py-3 rounded-full font-black text-lg shadow-xl"
               >
                 おなじ はたけで もういちど！
               </button>
@@ -1002,7 +1039,7 @@ export default function App() {
               <p className="mb-8 font-bold">おいも: {harvestCount}こ</p>
               <button
                 onClick={startGame}
-                className="bg-white text-[#FF9800] px-10 py-4 rounded-full font-black text-xl shadow-2xl border-b-4 border-gray-200"
+                className="bg-white text-[#482908] px-10 py-4 rounded-full font-black text-xl shadow-2xl border-b-4 border-gray-200"
               >
                 もういっかい！
               </button>
