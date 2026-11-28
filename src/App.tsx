@@ -856,6 +856,17 @@ export default function App() {
         </button>
       </motion.div>
 
+      {gameState === "PLAYING" ? (
+        <GameAdvice
+          tension={tension}
+          ready={readyToPull}
+          action={activeAction}
+          paused={showQuitConfirm}
+        />
+      ) : (
+        <p className="pop-hint">土をほる → おいもを長押し！</p>
+      )}
+
       <div className={`pop-board state-${gameState.toLowerCase()}`}>
         <canvas
           ref={canvasRef}
@@ -1149,17 +1160,6 @@ export default function App() {
           )}
         </AnimatePresence>
       </div>
-
-      {gameState === "PLAYING" ? (
-        <GameAdvice
-          tension={tension}
-          ready={readyToPull}
-          action={activeAction}
-          paused={showQuitConfirm}
-        />
-      ) : (
-        <p className="pop-hint">土をほる → おいもを長押し！</p>
-      )}
     </div>
   );
 }
