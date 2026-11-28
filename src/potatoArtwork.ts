@@ -29,8 +29,6 @@ export function potatoImageSource(
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260" fill="none">
     <defs><linearGradient id="skin" x1="62" y1="56" x2="140" y2="208" gradientUnits="userSpaceOnUse"><stop stop-color="${highlight}"/><stop offset=".5" stop-color="${skin}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>
     <g stroke="#713c59" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M82 215c-6 2-15 17-10 23 6 6 18-5 20-15m20-5c8-2 19 12 17 18-3 7-17-3-20-10" fill="${shade}"/>
-      <path d="M59 126c-11 1-16-5-20-12-4-6-11-1-8 6 5 13 14 21 28 17m83-11c11 0 17-6 20-13 3-7 11-3 9 4-3 13-14 23-29 21" fill="${highlight}"/>
       <path d="M104 40C78 35 55 58 55 94c-2 46 0 108 31 126 32 19 61-23 61-70 0-49-11-106-43-110Z" fill="url(#skin)"/>
     </g>
     <path d="M78 59c-11 12-15 27-15 42" stroke="#ffe5ee" stroke-width="6" stroke-linecap="round" opacity=".65"/>
