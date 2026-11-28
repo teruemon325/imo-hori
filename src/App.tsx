@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { DIRT_GRID_SIZE, canGrabPotato, createStepClock, getStuckness, isReadyToPull } from './gameMechanics';
 import { Shovel, Hand, BicepsFlexed, RotateCcw, Trophy, AlertTriangle, Info, Timer, Target, Gem, Zap, Heart, Clock, Star, Volume2, VolumeX } from 'lucide-react';
 
 // --- Sound Manager ---
@@ -104,7 +105,6 @@ type GameState = 'START' | 'PLAYING' | 'SUCCESS' | 'FAILED' | 'GAMEOVER' | 'UPGR
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 480;
-const DIRT_GRID_SIZE = 16;
 
 interface Potato {
   x: number;
@@ -172,9 +172,13 @@ export default function App() {
   const [gameState, setGameState] = useState<GameState>('START');
   const [score, setScore] = useState(0);
   const [tension, setTension] = useState(0);
-  const [isPulling, setIsPulling] = useState(false);
+  const pullingRef = useRef(false);
+  const tensionRef = useRef(0);
+  const [readyToPull, setReadyToPull] = useState(false);
   const [message, setMessage] = useState('');
   const [timeLeft, setTimeLeft] = useState(60);
+  const timeLeftRef = useRef(timeLeft);
+  timeLeftRef.current = timeLeft;
   const [harvestCount, setHarvestCount] = useState(0);
   const [level, setLevel] = useState(1);
   
@@ -316,8 +320,11 @@ export default function App() {
     }
     rocksRef.current = rocks;
     particlesRef.current = [];
+    tensionRef.current = 0;
     setTension(0);
-    setIsPulling(false);
+    setReadyToPull(false);
+    pullingRef.current = false;
+    mousePosRef.current.isDown = false;
   }, []);
 
   useEffect(() => {
@@ -332,7 +339,15 @@ export default function App() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [gameState]);
+  }, [gameState, showQuitConfirm]);
+
+  // Discard held input whenever a dialog or result interrupts play.
+  useEffect(() => {
+    if (showQuitConfirm || gameState !== 'PLAYING') {
+      mousePosRef.current.isDown = false;
+      pullingRef.current = false;
+    }
+  }, [gameState, showQuitConfirm]);
 
   // Game Loop
   useEffect(() => {
@@ -345,7 +360,8 @@ export default function App() {
 
     let animationFrameId: number;
 
-    const update = () => {
+    const step = () => {
+      const isPulling = pullingRef.current;
       const { x: mx, y: my, isDown } = mousePosRef.current;
 
       // 1. Digging & Particles
@@ -358,7 +374,7 @@ export default function App() {
           for (let dc = -rLimit; dc <= rLimit; dc++) {
             const nr = r + dr;
             const nc = c + dc;
-            if (dirtRef.current[nr] && dirtRef.current[nc] !== undefined) {
+            if (dirtRef.current[nr]?.[nc] !== undefined) {
               const rock = rocksRef.current.find(rk => rk.r === nr && rk.c === nc);
               if (rock && rock.health > 0) {
                 rock.health -= 0.08;
@@ -393,64 +409,49 @@ export default function App() {
 
       // 3. Potato Physics
       const potato = potatoRef.current;
-      let stuckness = 0;
-      const prStart = Math.floor((potato.y - potato.height / 2) / DIRT_GRID_SIZE);
-      const prEnd = Math.floor((potato.y + potato.height / 2) / DIRT_GRID_SIZE);
-      const pcStart = Math.floor((potato.x - potato.width / 2) / DIRT_GRID_SIZE);
-      const pcEnd = Math.floor((potato.x + potato.width / 2) / DIRT_GRID_SIZE);
-
-      for (let r = prStart; r <= prEnd; r++) {
-        for (let c = pcStart; c <= pcEnd; c++) {
-          if (dirtRef.current[r] && dirtRef.current[r][c] > 0) stuckness += dirtRef.current[r][c];
-          const rock = rocksRef.current.find(rk => rk.r === r && rk.c === c);
-          if (rock && rock.health > 0) stuckness += 6; 
-        }
-      }
-
-      const maxStuck = (prEnd - prStart + 1) * (pcEnd - pcStart + 1);
-      const normalizedStuck = Math.min(1, stuckness / (maxStuck * 0.35));
+      const normalizedStuck = getStuckness(potato, dirtRef.current, rocksRef.current);
 
       if (isPulling && isDown) {
         const resistance = normalizedStuck * 7;
         const netForce = pullPower - resistance;
         potato.y -= netForce;
 
-        if (Math.random() > 0.85) soundManager.playSE('pull', { tension });
+        if (Math.random() > 0.85) soundManager.playSE('pull', { tension: tensionRef.current });
 
         if (resistance > 1.2) {
-          setTension(prev => Math.min(100, prev + (resistance * 0.5) / tensionResistance));
+          tensionRef.current = Math.min(100, tensionRef.current + (resistance * 0.5) / tensionResistance);
         } else {
-          setTension(prev => Math.max(0, prev - 0.8));
+          tensionRef.current = Math.max(0, tensionRef.current - 0.8);
         }
       } else {
         if (potato.y < 280 && normalizedStuck > 0.1) potato.y += 2;
-        setTension(prev => Math.max(0, prev - 2));
+        tensionRef.current = Math.max(0, tensionRef.current - 2);
       }
-
-      draw();
 
       if (potato.y < 80) {
         setGameState('SUCCESS');
         soundManager.playSE('success');
         const bonus = potato.type === 'KING' ? 500 : potato.type === 'LARGE' ? 200 : 100;
-        setScore(prev => prev + Math.floor((100 - tension) + bonus));
+        setScore(prev => prev + Math.floor((100 - tensionRef.current) + bonus));
         setHarvestCount(prev => prev + 1);
-        return;
+        return false;
       }
       
-      if (tension >= 100) {
+      if (tensionRef.current >= 100) {
         setGameState('FAILED');
         soundManager.playSE('fail');
         setMessage('ポキッ！おれちゃった...');
-        return;
+        return false;
       }
 
-      animationFrameId = requestAnimationFrame(update);
+      return true;
     };
 
     const draw = () => {
       ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      const timeFactor = timeLeft / 60;
+      const timeFactor = Math.min(1, timeLeftRef.current / 60);
+      const tension = tensionRef.current;
+      const isPulling = pullingRef.current;
       
       // Sky
       const skyR = Math.floor(lerp(255, 33, timeFactor));
@@ -528,38 +529,53 @@ export default function App() {
       if (!isPulling) {
         ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
         ctx.setLineDash([5, 5]);
-        ctx.beginPath(); ctx.arc(mousePosRef.current.x, mousePosRef.current.y, 15 + (digRadius * 4), 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mousePosRef.current.x, mousePosRef.current.y, (digRadius + 0.5) * DIRT_GRID_SIZE, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
       }
     };
 
-    update();
+    const advance = createStepClock(performance.now());
+    const update = (now: number) => {
+      let playing = true;
+      const steps = advance(now);
+      for (let i = 0; i < steps && playing; i++) playing = step();
+      setTension(tensionRef.current);
+      setReadyToPull(isReadyToPull(potatoRef.current, dirtRef.current, rocksRef.current));
+      draw();
+      if (playing) animationFrameId = requestAnimationFrame(update);
+    };
+    draw();
+    animationFrameId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [gameState, isPulling, tension, timeLeft, digRadius, tensionResistance, pullPower]);
+  }, [gameState, showQuitConfirm, digRadius, tensionResistance, pullPower]);
 
   const handleMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
-    if (showQuitConfirm) return;
+    if (gameState !== 'PLAYING' || showQuitConfirm) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : (e as React.MouseEvent).clientX - rect.left;
-    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : (e as React.MouseEvent).clientY - rect.top;
+    const clientX = ('touches' in e) ? e.touches[0].clientX : e.clientX;
+    const x = (clientX - rect.left) * CANVAS_WIDTH / rect.width;
+    const clientY = ('touches' in e) ? e.touches[0].clientY : e.clientY;
+    const y = (clientY - rect.top) * CANVAS_HEIGHT / rect.height;
     mousePosRef.current = { x, y, isDown: true };
     const potato = potatoRef.current;
-    if (Math.abs(x - potato.x) < potato.width / 2 && Math.abs(y - potato.y) < potato.height / 2) setIsPulling(true);
+    pullingRef.current = canGrabPotato(x, y, potato, dirtRef.current, rocksRef.current);
   };
 
   const handleMouseMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (showQuitConfirm) return;
+    if (gameState !== 'PLAYING' || showQuitConfirm) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : (e as React.MouseEvent).clientX - rect.left;
-    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : (e as React.MouseEvent).clientY - rect.top;
+    const clientX = ('touches' in e) ? e.touches[0].clientX : e.clientX;
+    const x = (clientX - rect.left) * CANVAS_WIDTH / rect.width;
+    const clientY = ('touches' in e) ? e.touches[0].clientY : e.clientY;
+    const y = (clientY - rect.top) * CANVAS_HEIGHT / rect.height;
     mousePosRef.current = { ...mousePosRef.current, x, y };
   };
 
-  const handleMouseUp = () => { mousePosRef.current.isDown = false; setIsPulling(false); };
+  const handleMouseUp = () => { mousePosRef.current.isDown = false; pullingRef.current = false; };
 
   const startGame = () => {
     soundManager.init();
@@ -571,7 +587,7 @@ export default function App() {
 
   const prepareUpgrades = () => {
     const pool: Upgrade[] = [
-      { id: 'radius', name: 'ひろくほる', description: 'もっとたくさんほれるよ！', icon: <Shovel />, effect: () => setDigRadius(prev => prev + 0.5) },
+      { id: 'radius', name: 'ひろくほる', description: 'もっとたくさんほれるよ！', icon: <Shovel />, effect: () => setDigRadius(prev => prev + 1) },
       { id: 'tension', name: 'やさしい手', description: 'いもがおれにくくなるよ！', icon: <Hand />, effect: () => setTensionResistance(prev => prev + 0.2) },
       { id: 'power', name: 'ちからもち', description: 'ひっぱる力がつよくなるよ！', icon: <BicepsFlexed />, effect: () => setPullPower(prev => prev + 0.4) },
     ];
@@ -630,7 +646,7 @@ export default function App() {
       </motion.div>
 
       <div className="relative bg-[#8D6E63] rounded-[40px] shadow-2xl overflow-hidden border-[10px] border-[#A1887F]">
-        <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onTouchStart={handleMouseDown} onTouchMove={handleMouseMove} onTouchEnd={handleMouseUp} className="cursor-none touch-none" />
+        <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onTouchStart={handleMouseDown} onTouchMove={handleMouseMove} onTouchEnd={handleMouseUp} onTouchCancel={handleMouseUp} className="cursor-none touch-none" />
 
         {gameState === 'PLAYING' && (
           <div className="absolute top-3 left-3 right-3 pointer-events-none flex flex-col gap-2">
@@ -649,9 +665,12 @@ export default function App() {
                 とった数: {harvestCount}
               </div>
             </div>
-            <div className="w-full h-3 bg-black/20 rounded-full overflow-hidden border-2 border-white/50">
+            <div role="progressbar" aria-label="おれそうゲージ" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tension)} className="w-full h-3 bg-black/20 rounded-full overflow-hidden border-2 border-white/50">
               <motion.div className={`h-full ${tension > 70 ? 'bg-[#F44336]' : tension > 40 ? 'bg-[#FF9800]' : 'bg-[#8BC34A]'}`} animate={{ width: `${tension}%` }} />
             </div>
+            <p role="status" className="self-center rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#5D4037]">
+              {tension > 70 ? 'あぶない！いったん はなそう！' : readyToPull ? 'ひっぱれるよ！おいもを おしつづけよう' : 'まずは おいもの まわりを ほろう！'}
+            </p>
           </div>
         )}
 
@@ -703,8 +722,9 @@ export default function App() {
                 <h2 className="text-2xl font-black mb-2 text-[#FF5722]">おいもをほろう！</h2>
                 <p className="text-xs mb-6 font-bold text-[#795548] leading-relaxed">
                   ゆびでつちをほって、<br/>
-                  おいもをひっぱろう！<br/>
-                  おれないように きをつけてね！
+                  「ひっぱれるよ！」が でたら<br/>
+                  おいもを おしつづけよう！<br/>
+                  あぶなくなったら はなしてね！
                 </p>
                 <button onClick={startGame} className="bg-[#FF9800] text-white px-8 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform border-b-4 border-[#E65100]">
                   あそぶ！
@@ -769,8 +789,8 @@ export default function App() {
               <h2 className="text-2xl font-black mb-2">ざんねん...</h2>
               <p className="text-sm font-bold mb-2">{message}</p>
               <p className="text-xs font-bold mb-8 opacity-90">土や石をキレイに、ほってから、おいもをひっぱろう！</p>
-              <button onClick={() => { setLevel(l => l + 1); initLevel(level + 1); setGameState('PLAYING'); }} className="bg-white text-[#FF5252] px-8 py-3 rounded-full font-black text-lg shadow-xl">
-                つぎこそ！
+              <button onClick={() => { initLevel(level); setGameState('PLAYING'); }} className="bg-white text-[#FF5252] px-8 py-3 rounded-full font-black text-lg shadow-xl">
+                おなじ はたけで もういちど！
               </button>
             </motion.div>
           )}
@@ -797,7 +817,7 @@ export default function App() {
 
       <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-[#795548] opacity-60">
         <Info size={10} />
-        <span>ヒント: つちをきれいに ほってから ひっぱろう！</span>
+        <span>ヒント: ほる → おいもを おしつづける → あぶなくなったら はなす！</span>
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
