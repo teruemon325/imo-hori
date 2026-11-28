@@ -856,14 +856,7 @@ export default function App() {
         </button>
       </motion.div>
 
-      {gameState === "PLAYING" ? (
-        <GameAdvice
-          tension={tension}
-          ready={readyToPull}
-          action={activeAction}
-          paused={showQuitConfirm}
-        />
-      ) : (
+      {gameState !== "PLAYING" && (
         <p className="pop-hint">土をほる → おいもを長押し！</p>
       )}
 
@@ -920,6 +913,15 @@ export default function App() {
               />
             </div>
           </div>
+        )}
+
+        {gameState === "PLAYING" && (
+          <GameAdvice
+            tension={tension}
+            ready={readyToPull}
+            action={activeAction}
+            paused={showQuitConfirm}
+          />
         )}
 
         <AnimatePresence>

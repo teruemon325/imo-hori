@@ -177,7 +177,7 @@ button:focus-visible {
   font-size: 14px;
   font-weight: 700;
 }
-/* One line of advice, without shrinking the field or covering the soil. */
+/* Keep advice in the sky, just above the first soil row (128 / 480). */
 .game-advice {
   width: min(100%, 340px);
   min-height: 44px;
@@ -306,5 +306,68 @@ button:focus-visible {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.pop-board .game-advice {
+  position: absolute;
+  z-index: 2;
+  left: 6px;
+  right: 6px;
+  bottom: calc(100% - 26.666667% + 4px);
+  width: auto;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  gap: 6px;
+  pointer-events: none;
+}
+.pop-board .game-advice strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.pop-board .advice-icon svg {
+  width: 18px;
+  height: 18px;
+}
+@container (max-width: 300px) {
+  .pop-hud {
+    top: 2px;
+    left: 6px;
+    right: 6px;
+    gap: 0;
+  }
+  .pop-hud > div:first-child {
+    flex-wrap: nowrap;
+  }
+  .pop-hud button {
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+  .pop-hud [role="progressbar"] {
+    height: 6px;
+  }
+  .pop-hud > div:first-child > div {
+    padding: 2px 4px;
+  }
+  .pop-board .game-advice {
+    min-height: 32px;
+  }
+  .pop-board .game-advice strong {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pop-game:has(.state-playing) {
+    grid-template-rows: 1fr;
+  }
+  .pop-game:has(.state-playing) .pop-header {
+    grid-row: 1;
+  }
+  .pop-board.state-playing {
+    grid-row: 1;
+    width: min(100%, calc((100dvh - 24px) * 2 / 3));
+    min-width: 244px;
   }
 }
